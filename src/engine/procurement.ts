@@ -249,7 +249,9 @@ export function runBuyer(s: GameState, st: Store, ctx: TickContext | undefined, 
         const why =
           cfg.maxOrder > 0 && budget === cfg.maxOrder
             ? `заказ на ${fmtMoney(goods + fee)} больше предела ${fmtMoney(cfg.maxOrder)}`
-            : `нужно ${fmtMoney(goods + fee)}, в кассе ${fmtMoney(st.cash)}${reserve ? `, из них ${fmtMoney(reserve)} — резерв на аренду, коммуналку и зарплаты` : ''}`;
+            : reserve
+              ? `нужно ${fmtMoney(goods + fee)} на партию и ${fmtMoney(reserve)} в резерве на аренду, коммуналку и зарплаты, в кассе ${fmtMoney(st.cash)}`
+              : `нужно ${fmtMoney(goods + fee)}, в кассе ${fmtMoney(st.cash)}`;
         failures.push({ code: 'money', supplierId: sid, reason: `Не хватает ${fmtMoney(shortfall)}: ${why}`, lines, goods, fee, shortfall });
         continue;
       }

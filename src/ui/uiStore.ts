@@ -46,7 +46,7 @@ export interface Toast {
   text: string;
 }
 
-export type Overlay = null | 'notifications' | 'settings' | 'more';
+export type Overlay = null | 'notifications' | 'settings' | 'more' | 'stores';
 
 interface UiState {
   screen: Screen | null;

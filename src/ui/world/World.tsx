@@ -221,7 +221,7 @@ function WorldScene({ s, insets }: { s: GameState; insets: Insets }) {
       {ready && mapMode && <DistrictMap s={s} storeId={store.id} W={W} H={H} insets={insets} light={light} />}
       {ready && !mapMode && (
         <WorldCtx.Provider value={ctx}>
-          <svg data-tut="world" className="scene-svg" viewBox={viewBoxOf(cam)} preserveAspectRatio="none" role="group" aria-label={`Сцена: ${store.name}`}>
+          <svg data-tut="world" data-scene={kind} data-look={store.look} data-store={store.id} className="scene-svg" viewBox={viewBoxOf(cam)} preserveAspectRatio="none" role="group" aria-label={`Сцена: ${store.name}`}>
             <SkyMemo light={light} />
             <StaticBack season={season} />
             <Shade amount={light.shade * 0.85} />

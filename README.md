@@ -37,6 +37,17 @@
 
 Нужен **Node.js 18+** (проверено на Node 20) и npm.
 
+### Windows: двойной щелчок
+
+1. Установите Node.js LTS с https://nodejs.org/ (npm ставится вместе с ним).
+2. Дважды нажмите `START_GAME.bat` в папке игры.
+
+Лаунчер сам проверит Node.js и npm, при необходимости выполнит `npm install`, проверит и при поломке восстановит esbuild, запустит `npm run dev` и откроет одну вкладку `http://localhost:5173/`, когда игра уже собирается. Повторный двойной щелчок не запускает второй сервер и сам не открывает новую вкладку. Окно лаунчера оставляйте открытым, пока играете; остановить игру — Ctrl+C в этом окне. Сообщения об ошибках на русском, чужие процессы лаунчер не завершает. Подробности и чек-лист ручной проверки — [`docs/WINDOWS_LAUNCHER.md`](docs/WINDOWS_LAUNCHER.md).
+
+На Linux и macOS то же самое делает `node scripts/start-game.mjs`.
+
+### Вручную
+
 ```bash
 npm install          # установка зависимостей
 npm run dev          # режим разработки → http://localhost:5173
@@ -58,6 +69,7 @@ npm run preview      # раздача dist/ → http://localhost:4173
 | `npm run check` | 7 автоматических проверок движка (см. [Проверки](#проверки)) |
 | `npm run check:imports` | Проверка относительных импортов: файл существует с точным регистром букв, нет имён, различающихся только регистром (важно для Windows) |
 | `npm run check:exports` | Проверка типов без сборки (`tsc --noEmit`): импортируемые имена действительно экспортируются |
+| `npm run check:launcher` | Проверка формата `START_GAME.bat` на любой ОС: UTF-8 без BOM, окончания CRLF, латиница до `chcp 65001`, метки `goto`, спецсимволы в `echo`, `.gitattributes` |
 | `npx tsx scripts/balance.ts` | Калибровка баланса: прогон 40 игровых дней с выводом показателей по дням |
 | `npm run audit:ui` | Визуальный аудит игровой оболочки на 7 размерах экрана и скриншоты в `screenshots/` (см. [Проверки](#проверки)). Нужен запущенный `npm run preview` на порту 4173; путь к браузеру задаёт переменная `CHROME` (по умолчанию `/usr/bin/chromium`), адрес игры — `BASE_URL` |
 
@@ -421,7 +433,11 @@ src/
                        настройка и журнал закупщика
     components/        Окно симуляции, общие компоненты (Card, Kpi, BarChart…),
                        Icon.tsx — SVG-иконки, ProductIcon.tsx — векторные упаковки товаров
+START_GAME.bat         Запуск игры в Windows двойным щелчком (проверяет Node.js и npm, дальше start-game.mjs)
 scripts/
+  start-game.mjs       Лаунчер: зависимости, esbuild, порт, npm run dev, браузер, Ctrl+C
+  launcher-identity.mjs  Общие константы лаунчера и vite.config.ts: id игры, порт, отпечаток папки
+  check-launcher.mjs   Проверка формата START_GAME.bat (npm run check:launcher)
   smoke.ts             7 проверок (npm run check)
   check-imports.mjs    Проверка импортов и регистра имён файлов (npm run check:imports)
   balance.ts           Калибровка баланса
@@ -432,6 +448,8 @@ docs/
   IMMERSIVE_GAME_REPORT.md  Отчёт о переходе к полноэкранной игре
   STORE_MANAGEMENT_UPDATE.md  Окна разделов, лента событий, итоги дня, закупщик, вид точек
   ui-audit-output.txt  Вывод последнего визуального аудита
+  WINDOWS_LAUNCHER.md  Лаунчер START_GAME.bat: как работает, сообщения, чек-лист проверки на Windows
+  launcher-test-output.txt  Результаты короткого тестирования лаунчера
   delegation/          Задания, по которым другая модель писала экраны автоматизации и аналитики
 screenshots/           Скриншоты игры
 AI_HISTORY.md          Краткая история работы с ИИ (не экспорт переписки)

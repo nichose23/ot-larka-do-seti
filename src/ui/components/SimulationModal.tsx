@@ -3,6 +3,7 @@ import { fmtDate, fmtMoney, fmtNum } from '../../engine/util';
 import { game, useGame } from '../../state/gameStore';
 import { ui } from '../uiStore';
 import { Kpi, Modal, Money, Progress, Seg, Toggle } from './common';
+import { Icon } from './Icon';
 
 const DAY_OPTIONS = [1, 3, 7, 14, 30] as const;
 
@@ -30,11 +31,11 @@ export function SimulationModal({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <Modal title="⏩ Массовая симуляция дней" onClose={close}>
+    <Modal title="Массовая симуляция дней" onClose={close}>
       {running && sim ? (
         <div className="col gap-lg">
           <p>
-            Идёт прогон: день {fmtNum(sim.done)} из {fmtNum(sim.total)}. Покупатели приходят, товары продаются, расходы списываются, правила автоматизации срабатывают — всё как в обычной игре, только без анимаций.
+            Идёт прогон: день {fmtNum(sim.done)} из {fmtNum(sim.total)}. Всё как в обычной игре, только без анимаций.
           </p>
           <Progress value={sim.done} max={sim.total} />
           <span className="small muted">
@@ -47,12 +48,12 @@ export function SimulationModal({ onClose }: { onClose: () => void }) {
             Прогнано дней: <b>{summary.days}</b> (с {summary.fromDay}-го по {summary.toDay}-й, {fmtDate(summary.fromDay)} — {fmtDate(summary.toDay)}) за {(summary.ms / 1000).toFixed(2).replace('.', ',')} с.
           </div>
           <div className="grid g3">
-            <Kpi label="💰 Выручка сети" value={fmtMoney(summary.revenue)} accent="var(--mint)" />
-            <Kpi label="📊 Чистая прибыль" value={<Money k={summary.net} colored />} sub="валовая прибыль − операционные расходы" accent="var(--gold)" />
-            <Kpi label="🧍 Покупателей пришло" value={fmtNum(summary.customers)} accent="var(--sky)" />
-            <Kpi label="📜 Операций в журнале" value={fmtNum(summary.operations)} sub={`продаж ${fmtNum(summary.sales)} · поставок ${fmtNum(summary.purchases)} · расходов ${fmtNum(summary.expenses)}`} accent="var(--violet)" />
-            <Kpi label="🤖 Автозаказов" value={fmtNum(summary.automation)} sub={summary.automationFailed ? `неудачных попыток: ${fmtNum(summary.automationFailed)}` : 'без неудач'} accent="var(--pink)" />
-            <Kpi label="🏦 Деньги сети сейчас" value={fmtMoney(s.stores.reduce((a, x) => a + x.cash, 0))} accent="var(--gold)" />
+            <Kpi label="Выручка сети" value={fmtMoney(summary.revenue)} accent="var(--mint)" />
+            <Kpi label="Чистая прибыль" value={<Money k={summary.net} colored />} sub="валовая прибыль − операционные расходы" accent="var(--gold)" />
+            <Kpi label="Покупателей" value={fmtNum(summary.customers)} accent="var(--sky)" />
+            <Kpi label="Операций" value={fmtNum(summary.operations)} sub={`продаж ${fmtNum(summary.sales)} · поставок ${fmtNum(summary.purchases)} · расходов ${fmtNum(summary.expenses)}`} accent="var(--violet)" />
+            <Kpi label="Автозаказов" value={fmtNum(summary.automation)} sub={summary.automationFailed ? `неудачных попыток: ${fmtNum(summary.automationFailed)}` : 'без неудач'} accent="var(--pink)" />
+            <Kpi label="Деньги сети сейчас" value={fmtMoney(s.stores.reduce((a, x) => a + x.cash, 0))} accent="var(--gold)" />
           </div>
           <div className="row wrap">
             <button
@@ -63,7 +64,8 @@ export function SimulationModal({ onClose }: { onClose: () => void }) {
                 ui.openJournal({ fromDay: summary.fromDay, toDay: summary.toDay });
               }}
             >
-              📜 Операции за эти дни
+              <Icon name="journal" size={16} />
+              Операции за эти дни
             </button>
             <button
               className="btn"
@@ -73,7 +75,8 @@ export function SimulationModal({ onClose }: { onClose: () => void }) {
                 ui.go('finance');
               }}
             >
-              💰 Финансы
+              <Icon name="wallet" size={16} />
+              Финансы
             </button>
             {summary.automation + summary.automationFailed > 0 && (
               <button
@@ -84,19 +87,20 @@ export function SimulationModal({ onClose }: { onClose: () => void }) {
                   ui.go('automation');
                 }}
               >
-                🤖 Журнал автоматизации
+                <Icon name="bot" size={16} />
+                Журнал автозаказов
               </button>
             )}
             <button className="btn ghost" onClick={() => game.closeSim()}>
-              ⏩ Ещё прогон
+              <Icon name="refresh" size={16} />
+              Ещё прогон
             </button>
           </div>
         </div>
       ) : (
         <div className="col gap-lg">
           <p className="muted">
-            Симуляция быстро проигрывает выбранное число дней тем же игровым движком: покупатели, продажи, обязательные расходы, адаптация спроса и правила автоматизации работают как обычно. Все операции записываются в журнал и
-            учитываются в финансах. Текущий день будет доигран до закрытия.
+            Дни проигрываются тем же движком, все операции попадают в журнал и финансы. Текущий день будет доигран до закрытия.
           </p>
           <div className="field">
             <label>Сколько дней прогнать</label>
@@ -104,14 +108,13 @@ export function SimulationModal({ onClose }: { onClose: () => void }) {
           </div>
           <div className="req">
             <div className="row between">
-              <b>🧠 Умный снабженец</b>
+              <b>Умный снабженец</b>
               <Toggle on={autoSupply} onChange={setAutoSupply} title="Включить автоматические закупки на время симуляции" />
             </div>
             <span className="small muted">
-              На время прогона сам дозаказывает товары витрины, у которых осталось меньше 40% от нормы, у самого выгодного доступного поставщика, оставляя резерв на дневные расходы. Товары, для которых есть ваши
-              правила автоматизации, он не трогает. Поставки помечаются в журнале источником «симуляция».
+              Дозаказывает товары витрины ниже 40% нормы у самого выгодного поставщика, оставляя резерв на расходы. Товары с вашими правилами не трогает; в журнале поставки помечены «симуляция».
             </span>
-            {!autoSupply && <span className="small gold">Без снабженца работают только ваши правила ({enabledRules} включено). Товары могут закончиться, а покупатели — уйти.</span>}
+            {!autoSupply && <span className="small gold">Без снабженца работают только ваши правила ({enabledRules} включено): товары могут закончиться.</span>}
           </div>
           <dl className="kv">
             <dt>Старт</dt>
@@ -127,9 +130,10 @@ export function SimulationModal({ onClose }: { onClose: () => void }) {
             <dt>Правил автоматизации</dt>
             <dd>{enabledRules} включено</dd>
           </dl>
-          <div className="row">
+          <div className="row wrap">
             <button className="btn primary" onClick={() => void start()}>
-              ▶ Запустить на {days} дн.
+              <Icon name="play" size={16} />
+              Запустить на {days} дн.
             </button>
             <button className="btn" onClick={close}>
               Отмена

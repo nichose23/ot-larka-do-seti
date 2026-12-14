@@ -1,19 +1,48 @@
-import { useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { FORMATS, LOCATIONS, LOCATION_MAP, MARKETING_BOOST, MARKETING_DAYS, MAX_STORES, STAFF, STAGE_NAMES, UPGRADE_SHOP_COST } from '../../engine/catalog';
 import { computeMetrics } from '../../engine/finance';
-import { capacityOf, dailyFixedCosts, fireStaff, getStore, hireStaff, openStore, serviceCapacity, startMarketing, stockUnits, upgradeToShop } from '../../engine/game';
+import { capacityOf, dailyFixedCosts, getStore, openStore, serviceCapacity, startMarketing, stockUnits, upgradeToShop } from '../../engine/game';
 import { openStoreCost, stageGoal, type Requirement } from '../../engine/progression';
 import type { StaffRole, StageId } from '../../engine/types';
 import { fmtDate, fmtMoney, fmtNum } from '../../engine/util';
 import { game, newRequestId, useGame } from '../../state/gameStore';
 import { Card, Modal, Money, Progress, moneyInputToKopecks, PageHeader } from '../components/common';
 import { ui, useUi } from '../uiStore';
+import { Icon, type IconName } from '../components/Icon';
+import { FORMAT_ICON, LOCATION_ICON, STAFF_ICON } from '../components/entityIcons';
 
-const STAGE_INFO: Record<StageId, { emoji: string; text: string }> = {
-  1: { emoji: '🛖', text: 'Маленький ларёк у остановки: 12 товаров на витрине, склад на 450 единиц, вы сами стоите за кассой.' },
-  2: { emoji: '🏪', text: 'Магазин у дома: новые категории, склад на 1600 единиц, сотрудники и поставщик-фермер.' },
-  3: { emoji: '🏬', text: 'Торговая сеть: до 6 магазинов в разных районах, переводы денег между точками и сравнение эффективности.' },
+const STAGE_INFO: Record<StageId, { icon: IconName; text: string }> = {
+  1: { icon: 'store', text: '12 товаров на витрине, склад на 450 ед. За кассой вы сами.' },
+  2: { icon: 'store', text: 'Новые категории, склад на 1600 ед., сотрудники и поставщик-фермер.' },
+  3: { icon: 'building', text: 'До 6 магазинов, переводы денег между точками и сравнение эффективности.' },
 };
+
+/** Кнопка-подсказка «что сделать» для невыполненного требования. */
+function ReqAction({ r }: { r: Requirement }) {
+  if (r.done) return null;
+  if (r.id === 'staff')
+    return (
+      <button className="btn xs" onClick={() => ui.go('staff')}>
+        <Icon name="users" size={16} />
+        Нанять
+      </button>
+    );
+  if (r.id === 'rev' || r.id === 'cust')
+    return (
+      <button className="btn xs" onClick={() => ui.openTrade({ tab: 'buy' })}>
+        <Icon name="cart" size={16} />
+        Закупить товар
+      </button>
+    );
+  if (r.id === 'cash' || r.id === 'net7' || r.kind === 'money')
+    return (
+      <button className="btn xs" onClick={() => ui.go('finance')}>
+        <Icon name="wallet" size={16} />
+        Открыть финансы
+      </button>
+    );
+  return null;
+}
 
 function reqValue(r: Requirement): string {
   return r.kind === 'money' ? fmtMoney(r.current) : fmtNum(r.current);
@@ -24,12 +53,32 @@ function reqTarget(r: Requirement): string {
 
 export function GrowthScreen() {
   const s = useGame();
-  const { storeId } = useUi();
+  const { storeId, growthPreset } = useUi();
   const store = getStore(s, storeId) ?? s.stores[0]!;
   const goal = stageGoal(s);
   const [confirmUpgrade, setConfirmUpgrade] = useState(false);
   const [openModal, setOpenModal] = useState(false);
+  const [presetLoc, setPresetLoc] = useState<string | undefined>(undefined);
   const busy = useRef(false);
+
+  // Открытие точки с карты района
+  useEffect(() => {
+    const pr = growthPreset;
+    if (!pr?.token || !pr.openStore) return;
+    if (s.stage === 1) {
+      ui.toast('info', 'Новые точки откроются после переезда в магазин у дома');
+      return;
+    }
+    if (s.stores.length >= MAX_STORES) {
+      ui.toast('info', `В сети уже ${MAX_STORES} магазинов — это максимум`);
+      return;
+    }
+    const free = !!pr.locationId && !!LOCATION_MAP[pr.locationId] && !s.stores.some((st) => st.locationId === pr.locationId);
+    if (pr.locationId && !free) ui.toast('info', 'Эта локация занята — выберите другую');
+    setPresetLoc(free ? pr.locationId : undefined);
+    setOpenModal(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [growthPreset?.token]);
 
   const doUpgrade = () => {
     if (busy.current) return;
@@ -37,7 +86,7 @@ export function GrowthScreen() {
     const r = game.act((st) => upgradeToShop(st, newRequestId()));
     busy.current = false;
     setConfirmUpgrade(false);
-    if (r.ok) ui.toast('ok', `🎉 Ларёк превратился в магазин! Списано ${fmtMoney(UPGRADE_SHOP_COST)} (капвложения).`);
+    if (r.ok) ui.toast('ok', `Ларёк превратился в магазин. Списано ${fmtMoney(UPGRADE_SHOP_COST)} (капвложения).`);
     else ui.toast('err', r.error ?? 'Ошибка');
   };
 
@@ -50,51 +99,58 @@ export function GrowthScreen() {
         kicker="Управление"
         title="Развитие бизнеса"
       >
-        Путь от ларька до торговой сети. Каждый этап открывает новые товары, поставщиков и инструменты управления. Расширение — это капитальные вложения: они уменьшают деньги магазина, но не входят в операционные расходы.
+        Каждый этап открывает новые товары и поставщиков. Расширение — капвложения: уменьшают деньги магазина, но не входят в операционные расходы.
       </PageHeader>
 
-      <div className="stages">
+      <div className="grid g3">
         {([1, 2, 3] as StageId[]).map((id) => {
           const reached = s.stageHistory.find((h) => h.stage === id);
           const cls = s.stage === id ? 'current' : s.stage > id ? 'done' : '';
           return (
             <div key={id} className={`stage-card ${cls}`}>
               <div className="row between">
-                <span className="big">{STAGE_INFO[id].emoji}</span>
-                <span className={`badge ${s.stage > id ? 'ok' : s.stage === id ? 'withdrawal' : ''}`}>{s.stage > id ? '✓ пройден' : s.stage === id ? '● текущий' : '🔒 впереди'}</span>
+                <Icon name={STAGE_INFO[id].icon} size={28} />
+                <span className={`badge ${s.stage > id ? 'ok' : s.stage === id ? 'withdrawal' : ''}`}>
+                  {s.stage > id ? <Icon name="check" size={14} /> : s.stage < id ? <Icon name="lock" size={14} /> : null}
+                  {s.stage > id ? 'Пройден' : s.stage === id ? 'Текущий' : 'Впереди'}
+                </span>
               </div>
               <h3 className="mt">
                 Этап {id}. {STAGE_NAMES[id]}
               </h3>
               <p className="small muted mt">{STAGE_INFO[id].text}</p>
-              {reached && <p className="tiny dim mt">Достигнут в день {reached.day} ({fmtDate(reached.day)})</p>}
+              {reached && <p className="tiny dim mt">С дня {reached.day} ({fmtDate(reached.day)})</p>}
             </div>
           );
         })}
       </div>
 
       {goal ? (
-        <Card title={`🎯 Следующая цель: ${goal.title}`} sub={`Этап «${STAGE_NAMES[goal.toStage]}». Стоимость: ${fmtMoney(goal.cost)}`}>
+        <Card title={`Следующая цель: ${goal.title}`} sub={`Этап «${STAGE_NAMES[goal.toStage]}», стоимость ${fmtMoney(goal.cost)}`}>
           <div className="grid g2">
             <div className="col">
               {goal.requirements.map((r) => (
                 <div key={r.id} className="req">
                   <div className="row between">
-                    <b>
-                      {r.done ? '✅' : '⏳'} {r.label}
+                    <b className="row" style={{ gap: 6 }}>
+                      <Icon name={r.done ? 'check' : 'clock'} size={16} className={r.done ? 'pos' : 'muted'} />
+                      {r.label}
                     </b>
                     <span className="num small">
                       <span className={r.done ? 'pos' : ''}>{reqValue(r)}</span> / {reqTarget(r)}
                     </span>
                   </div>
                   <Progress value={r.current} max={r.target} />
-                  <span className="tiny dim">{r.hint}</span>
+                  <div className="row between wrap">
+                    <span className="tiny dim">{r.hint}</span>
+                    <ReqAction r={r} />
+                  </div>
                 </div>
               ))}
             </div>
             <div className="col">
               <div className="req">
-                <b>🔓 Что откроется</b>
+                <b>Что откроется</b>
                 <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>
                   {goal.unlocks.map((u) => (
                     <li key={u}>{u}</li>
@@ -102,7 +158,7 @@ export function GrowthScreen() {
                 </ul>
               </div>
               <div className="req">
-                <b>📈 Что это даст</b>
+                <b>Что это даст</b>
                 <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>
                   {goal.benefits.map((u) => (
                     <li key={u}>{u}</li>
@@ -111,45 +167,72 @@ export function GrowthScreen() {
               </div>
               {goal.toStage === 2 ? (
                 <button className="btn primary" disabled={!goal.ready} onClick={() => setConfirmUpgrade(true)}>
-                  🏪 {goal.action} за {fmtMoney(goal.cost)}
+                  {goal.action} за {fmtMoney(goal.cost)}
                 </button>
               ) : (
-                <button className="btn primary" disabled={!nonCashReady} onClick={() => setOpenModal(true)}>
-                  🏬 {goal.action}…
+                <button
+                  className="btn primary"
+                  disabled={!nonCashReady}
+                  onClick={() => {
+                    setPresetLoc(undefined);
+                    setOpenModal(true);
+                  }}
+                >
+                  <Icon name="plus" size={16} />
+                  {goal.action}
                 </button>
               )}
-              {!goal.ready && <span className="small muted">Кнопка станет активной, когда все условия будут выполнены.</span>}
+              {goal.toStage === 2
+                ? !goal.ready && (
+                    <span className="small muted">
+                      Не выполнено: {goal.requirements.filter((r) => !r.done).map((r) => r.label.toLowerCase()).join(', ')}.
+                    </span>
+                  )
+                : !nonCashReady && (
+                    <span className="small muted">
+                      Не выполнено: {goal.requirements.filter((r) => !r.done && r.id !== 'cash').map((r) => r.label.toLowerCase()).join(', ')}.
+                    </span>
+                  )}
             </div>
           </div>
         </Card>
       ) : (
-        <Card title="🏬 Ваша торговая сеть" sub={`Магазинов: ${s.stores.length} из ${MAX_STORES}. Стоимость следующей точки растёт на 25% с каждой новой.`}>
+        <Card title="Ваша торговая сеть" sub={`Магазинов: ${s.stores.length} из ${MAX_STORES}. Каждая следующая точка дороже на 25%.`}>
           <div className="row wrap between">
             <div className="col">
               <span>
-                Открытие следующей точки: <b>{fmtMoney(openStoreCost(s))}</b> + стартовый капитал (переводится из выбранного магазина).
+                Открытие: <b>{fmtMoney(openStoreCost(s))}</b> + стартовый капитал из выбранного магазина.
               </span>
               <span className="small muted">Свободных локаций: {LOCATIONS.filter((l) => !s.stores.some((st) => st.locationId === l.id)).length}</span>
             </div>
-            <button className="btn primary" disabled={s.stores.length >= MAX_STORES} onClick={() => setOpenModal(true)}>
-              ➕ Открыть новую точку
+            <button
+              className="btn primary"
+              disabled={s.stores.length >= MAX_STORES}
+              onClick={() => {
+                setPresetLoc(undefined);
+                setOpenModal(true);
+              }}
+            >
+              <Icon name="plus" size={16} />
+              Открыть точку
             </button>
+            {s.stores.length >= MAX_STORES && <span className="small muted">Достигнут максимум магазинов в сети.</span>}
           </div>
         </Card>
       )}
 
       <div className="grid g2">
-        <StaffCard />
+        <StaffSummary />
         <MarketingCard />
       </div>
 
       <StoresTable />
 
       {confirmUpgrade && (
-        <Modal title="🏪 Переезд в магазин у дома" onClose={() => setConfirmUpgrade(false)}>
+        <Modal title="Переезд в магазин у дома" onClose={() => setConfirmUpgrade(false)}>
           <div className="col">
             <p>
-              Из кассы «{s.stores[0]!.name}» будет списано <b>{fmtMoney(UPGRADE_SHOP_COST)}</b> на ремонт, холодильники, стеллажи и кассу. Операция попадёт в журнал как «Капвложения».
+              Из кассы «{s.stores[0]!.name}» спишется <b>{fmtMoney(UPGRADE_SHOP_COST)}</b> на ремонт и оборудование. В журнале это «Капвложения».
             </p>
             <dl className="kv">
               <dt>В кассе сейчас</dt>
@@ -167,7 +250,7 @@ export function GrowthScreen() {
                 {FORMATS.kiosk.capacity} → {FORMATS.shop.capacity} ед.
               </dd>
             </dl>
-            <div className="row mt">
+            <div className="row wrap mt">
               <button className="btn primary" onClick={doUpgrade}>
                 Подтвердить переезд
               </button>
@@ -178,27 +261,48 @@ export function GrowthScreen() {
           </div>
         </Modal>
       )}
-      {openModal && <OpenStoreModal onClose={() => setOpenModal(false)} defaultSource={store.id} />}
+      {openModal && <OpenStoreModal key={growthPreset?.token ?? 0} onClose={() => setOpenModal(false)} defaultSource={store.id} initialLocation={presetLoc} />}
     </div>
   );
 }
 
-function OpenStoreModal({ onClose, defaultSource }: { onClose: () => void; defaultSource: string }) {
+const DEFAULT_CAPITAL = 2_000_000; // 20 000 ₽ в копейках
+
+function OpenStoreModal({ onClose, defaultSource, initialLocation }: { onClose: () => void; defaultSource: string; initialLocation?: string }) {
   const s = useGame();
   const free = LOCATIONS.filter((l) => !s.stores.some((st) => st.locationId === l.id));
-  const [loc, setLoc] = useState(free[0]?.id ?? '');
-  const [name, setName] = useState(`Копеечка — ${free[0]?.name.replace(/[«»]/g, '') ?? ''}`);
+  const first = (initialLocation && free.find((l) => l.id === initialLocation)) || free[0];
+  const cost = openStoreCost(s);
+  // Стартовый капитал по умолчанию: min(20 000 ₽, max(0, касса источника − стоимость открытия)), целые рубли
+  const defaultCapital = (srcId: string) => {
+    const st = getStore(s, srcId) ?? s.stores[0]!;
+    const k = Math.min(DEFAULT_CAPITAL, Math.max(0, st.cash - cost));
+    return String(Math.floor(k / 100));
+  };
+  const [loc, setLoc] = useState(first?.id ?? '');
+  const [name, setName] = useState(`Копеечка — ${first?.name.replace(/[«»]/g, '') ?? ''}`);
   const [nameTouched, setNameTouched] = useState(false);
   const [source, setSource] = useState(defaultSource);
-  const [capital, setCapital] = useState('20000');
+  const [capital, setCapital] = useState(() => defaultCapital(defaultSource));
+  const [capitalTouched, setCapitalTouched] = useState(false);
   const busy = useRef(false);
-  const cost = openStoreCost(s);
+  const changeSource = (id: string) => {
+    setSource(id);
+    if (!capitalTouched) setCapital(defaultCapital(id));
+  };
   const cap = moneyInputToKopecks(capital || '0');
   const src = getStore(s, source) ?? s.stores[0]!;
   const need = cost + (Number.isFinite(cap) ? cap : 0);
   const shortfall = Math.max(0, need - Math.max(0, src.cash));
   const l = LOCATION_MAP[loc];
   const fixed = l ? Math.round((FORMATS.chain.rent * l.rent) / 100) * 100 + FORMATS.chain.utilities : 0;
+  const blockReason = !loc
+    ? 'Выберите свободную локацию.'
+    : !name.trim()
+      ? 'Введите название магазина.'
+      : shortfall > 0
+        ? `Кнопка неактивна: в кассе «${src.name}» не хватает ${fmtMoney(shortfall)}.`
+        : null;
 
   const pick = (id: string) => {
     setLoc(id);
@@ -211,14 +315,14 @@ function OpenStoreModal({ onClose, defaultSource }: { onClose: () => void; defau
     const r = game.act((st) => openStore(st, { locationId: loc, name, sourceStoreId: source, startCapital: Number.isFinite(cap) ? cap : -1, requestId: newRequestId() }));
     busy.current = false;
     if (r.ok) {
-      ui.toast('ok', `🎉 Открыт магазин «${name.trim()}». Ассортимент скопирован из «${src.name}» — полки пустые, закажите первую поставку.`);
+      ui.toast('ok', `Открыт магазин «${name.trim()}». Ассортимент скопирован из «${src.name}», полки пустые — закажите первую поставку.`);
       ui.setStore(r.data!.storeId);
       onClose();
     } else ui.toast('err', r.error ?? 'Ошибка');
   };
 
   return (
-    <Modal title="🏬 Открытие новой точки" onClose={onClose} wide>
+    <Modal title="Открытие новой точки" onClose={onClose} wide>
       <div className="col gap-lg">
         <div>
           <h3 className="mb">1. Локация</h3>
@@ -227,10 +331,9 @@ function OpenStoreModal({ onClose, defaultSource }: { onClose: () => void; defau
               const taken = s.stores.find((st) => st.locationId === x.id);
               return (
                 <button key={x.id} className={`loc ${loc === x.id ? 'on' : ''}`} disabled={!!taken} onClick={() => pick(x.id)}>
-                  <div className="row between">
-                    <b>
-                      {x.emoji} {x.name}
-                    </b>
+                  <div className="row" style={{ gap: 6 }}>
+                    <Icon name={LOCATION_ICON} size={16} />
+                    <b>{x.name}</b>
                   </div>
                   <div className="tiny dim">{x.district}</div>
                   <div className="small muted mt">{x.description}</div>
@@ -258,7 +361,7 @@ function OpenStoreModal({ onClose, defaultSource }: { onClose: () => void; defau
           </div>
           <div className="field">
             <label>3. Откуда взять деньги</label>
-            <select className="select" value={source} onChange={(e) => setSource(e.target.value)}>
+            <select className="select" value={source} onChange={(e) => changeSource(e.target.value)}>
               {s.stores.map((st) => (
                 <option key={st.id} value={st.id}>
                   {st.name} — {fmtMoney(st.cash)}
@@ -267,8 +370,16 @@ function OpenStoreModal({ onClose, defaultSource }: { onClose: () => void; defau
             </select>
           </div>
           <div className="field">
-            <label>4. Стартовый капитал новой точки, ₽</label>
-            <input className="input num" inputMode="decimal" value={capital} onChange={(e) => setCapital(e.target.value.replace(/[^\d.,]/g, ''))} />
+            <label>4. Стартовый капитал, ₽</label>
+            <input
+              className="input num"
+              inputMode="decimal"
+              value={capital}
+              onChange={(e) => {
+                setCapital(e.target.value.replace(/[^\d.,]/g, ''));
+                setCapitalTouched(true);
+              }}
+            />
           </div>
         </div>
         <dl className="kv">
@@ -280,20 +391,27 @@ function OpenStoreModal({ onClose, defaultSource }: { onClose: () => void; defau
           <dd className="num bold">{fmtMoney(need)}</dd>
           <dt>В кассе «{src.name}»</dt>
           <dd className="num">{fmtMoney(src.cash)}</dd>
-          <dt>Постоянные расходы новой точки</dt>
-          <dd className="num">≈ {fmtMoney(fixed)} в день (аренда + коммунальные)</dd>
+          <dt>Постоянные расходы</dt>
+          <dd className="num">≈ {fmtMoney(fixed)} в день (аренда и коммунальные)</dd>
         </dl>
+        {Number.isFinite(cap) && cap === 0 && (
+          <div className="alert warn">
+            <Icon name="alert" size={16} /> Новая точка откроется без денег: закупать товар будет не на что, пока не переведёте деньги.
+          </div>
+        )}
         {shortfall > 0 && (
           <div className="alert err">
-            <b>Не хватает {fmtMoney(shortfall)}.</b> Уменьшите стартовый капитал, выберите другой магазин-источник или вложите личные деньги на экране «Финансы».
+            <b>Не хватает {fmtMoney(shortfall)}.</b> Уменьшите стартовый капитал, выберите другой магазин или вложите личные деньги в разделе «Финансы».
           </div>
         )}
         <div className="alert info small">
-          Новая точка получит ассортимент (список товаров витрины) магазина-источника, но полки будут пустыми до первой поставки. Открытие записывается в журнал как «Капвложения» магазина-источника. Стартовый капитал — это пара операций «Перевод в другую точку» / «Перевод из другой точки»: деньги сети не меняются, меняется только их распределение.
+          Точка получит ассортимент магазина-источника, полки пустые до первой поставки. Открытие — «Капвложения» источника, стартовый капитал — перевод между точками: деньги сети не меняются.
         </div>
-        <div className="row">
-          <button className="btn primary" disabled={!loc || shortfall > 0 || !name.trim()} onClick={submit}>
-            ✅ Открыть магазин
+        {blockReason && <span className="small muted">{blockReason}</span>}
+        <div className="row wrap">
+          <button className="btn primary" disabled={!!blockReason} onClick={submit}>
+            <Icon name="check" size={16} />
+            Открыть магазин
           </button>
           <button className="btn" onClick={onClose}>
             Отмена
@@ -304,52 +422,44 @@ function OpenStoreModal({ onClose, defaultSource }: { onClose: () => void; defau
   );
 }
 
-function StaffCard() {
+function StaffSummary() {
   const s = useGame();
   const { storeId } = useUi();
   const store = getStore(s, storeId) ?? s.stores[0]!;
-  const limit = FORMATS[store.format].staffLimit;
   const fixed = dailyFixedCosts(store);
-  const act = (role: StaffRole, hire: boolean) => {
-    const r = game.act((st) => (hire ? hireStaff(st, store.id, role) : fireStaff(st, store.id, role)));
-    if (r.ok) ui.toast('ok', hire ? `Нанят: ${STAFF[role].name}. Зарплата ${fmtMoney(STAFF[role].salary)} в день, списывается при закрытии дня.` : `${STAFF[role].name}: сотрудник уволен`);
-    else ui.toast('err', r.error ?? 'Ошибка');
-  };
+  const roles = Object.keys(STAFF) as StaffRole[];
+  const total = roles.reduce((a, r) => a + store.staff[r], 0);
   return (
-    <Card title={`👥 Персонал — ${store.name}`} sub={limit ? `До ${limit} сотрудников каждой роли. Зарплата — операционный расход «Зарплаты», списывается при закрытии дня.` : 'В ларьке нет места для сотрудников: вы работаете сами.'}>
+    <Card title={`Персонал — ${store.name}`} sub="Зарплата списывается при закрытии дня.">
       <div className="col">
-        {(Object.keys(STAFF) as StaffRole[]).map((role) => {
-          const d = STAFF[role];
-          const n = store.staff[role];
-          return (
-            <div key={role} className="req">
-              <div className="row between wrap">
-                <b>
-                  {d.emoji} {d.name} <span className="muted">× {n}</span>
-                </b>
-                <div className="row">
-                  <button className="btn xs" disabled={n <= 0} onClick={() => act(role, false)}>
-                    − Уволить
-                  </button>
-                  <button className="btn xs green" disabled={limit === 0 || n >= limit} onClick={() => act(role, true)}>
-                    + Нанять
-                  </button>
-                </div>
-              </div>
-              <span className="small muted">
-                {d.effect} · {fmtMoney(d.salary)} в день
-              </span>
-            </div>
-          );
-        })}
-        <dl className="kv mt">
-          <dt>Пропускная способность кассы</dt>
-          <dd className="num">{serviceCapacity(store)} покупателей в час</dd>
-          <dt>Вместимость склада</dt>
-          <dd className="num">{fmtNum(capacityOf(store))} ед.</dd>
-          <dt>Фонд оплаты труда</dt>
-          <dd className="num">{fmtMoney(fixed.salary)} в день</dd>
-        </dl>
+        {s.stage === 1 ? (
+          <div className="alert info">
+            <Icon name="lock" size={16} /> Найм откроется после переезда в магазин у дома.
+          </div>
+        ) : (
+          <dl className="kv">
+            {roles.map((role) => (
+              <Fragment key={role}>
+                <dt>
+                  <span className="row" style={{ gap: 6 }}>
+                    <Icon name={STAFF_ICON[role]} size={16} />
+                    {STAFF[role].name}
+                  </span>
+                </dt>
+                <dd className="num">{store.staff[role]}</dd>
+              </Fragment>
+            ))}
+            <dt className="bold">Зарплата</dt>
+            <dd className="num bold">{fmtMoney(fixed.salary)} в день</dd>
+            <dt>Пропускная способность</dt>
+            <dd className="num">{serviceCapacity(store)} покупателей в час</dd>
+          </dl>
+        )}
+        {s.stage > 1 && total === 0 && <span className="small muted">Сотрудников пока нет.</span>}
+        <button className="btn sm" style={{ alignSelf: 'flex-start' }} onClick={() => ui.go('staff')}>
+          <Icon name="users" size={16} />
+          Открыть персонал
+        </button>
       </div>
     </Card>
   );
@@ -368,11 +478,11 @@ function MarketingCard() {
     busy.current = true;
     const r = game.act((st) => startMarketing(st, store.id, newRequestId()));
     busy.current = false;
-    if (r.ok) ui.toast('ok', `📣 Реклама запущена: −${fmtMoney(cost)}, поток покупателей +${Math.round(MARKETING_BOOST * 100)}%`);
+    if (r.ok) ui.toast('ok', `Реклама запущена: −${fmtMoney(cost)}, поток покупателей +${Math.round(MARKETING_BOOST * 100)}%`);
     else ui.toast('err', r.error ?? 'Ошибка');
   };
   return (
-    <Card title={`📣 Реклама и постоянные расходы — ${store.name}`} sub="Реклама — операционный расход «Реклама». Аренда и коммунальные услуги списываются автоматически в 22:00.">
+    <Card title={`Реклама и расходы — ${store.name}`} sub="Аренда и коммунальные списываются в 22:00.">
       <div className="col">
         <div className="req">
           <div className="row between wrap">
@@ -383,7 +493,8 @@ function MarketingCard() {
             +{Math.round(MARKETING_BOOST * 100)}% к потоку покупателей. Стоимость {fmtMoney(cost)}. Повторный запуск продлевает кампанию.
           </span>
           <button className="btn primary sm" style={{ alignSelf: 'flex-start' }} onClick={run} disabled={store.cash < cost}>
-            📣 Запустить за {fmtMoney(cost)}
+            <Icon name="megaphone" size={16} />
+            Запустить за {fmtMoney(cost)}
           </button>
           {store.cash < cost && <span className="small neg">Не хватает {fmtMoney(cost - Math.max(0, store.cash))} в кассе магазина</span>}
         </div>
@@ -398,7 +509,8 @@ function MarketingCard() {
           <dd className="num bold">{fmtMoney(fixed.rent + fixed.utilities + fixed.salary)} в день</dd>
         </dl>
         <button className="btn sm ghost" style={{ alignSelf: 'flex-start' }} onClick={() => ui.openJournal({ storeId: store.id, type: 'expense' })}>
-          📜 Все расходы магазина в журнале
+          <Icon name="journal" size={16} />
+          Расходы в журнале
         </button>
       </div>
     </Card>
@@ -412,7 +524,7 @@ function StoresTable() {
   const bucket = Math.floor(s.operations.length / 50);
   const metrics = useMemo(() => new Map(s.stores.map((st) => [st.id, computeMetrics(s.operations, st.id, from, s.day)])), [s.day, bucket, s.stores.length]);
   return (
-    <Card title="🗺️ Магазины" sub="Нажмите на строку, чтобы сделать магазин текущим для всех экранов. Показатели — за последние 7 дней.">
+    <Card title="Магазины" sub="Нажмите на строку, чтобы сделать магазин текущим. Показатели за 7 дней.">
       <div className="table-wrap">
         <table className="t">
           <thead>
@@ -450,7 +562,10 @@ function StoresTable() {
                     </div>
                   </td>
                   <td>
-                    {FORMATS[st.format].emoji} {FORMATS[st.format].name}
+                    <span className="row" style={{ gap: 6, flexWrap: 'nowrap' }}>
+                      <Icon name={FORMAT_ICON[st.format]} size={16} />
+                      {FORMATS[st.format].name}
+                    </span>
                   </td>
                   <td className="r">
                     <Money k={st.cash} colored={st.cash < 0} />

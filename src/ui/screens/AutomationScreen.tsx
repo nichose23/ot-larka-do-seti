@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { game, useGame } from '../../state/gameStore';
 import { ui, useUi } from '../uiStore';
 import {
@@ -15,9 +15,11 @@ import {
   type RuleInput,
 } from '../../engine/game';
 import { ruleLimit } from '../../engine/progression';
-import { CATEGORIES, PRODUCTS, PRODUCT_MAP, SUPPLIER_MAP } from '../../engine/catalog';
+import { CATEGORIES, PRODUCTS, PRODUCT_MAP, STAGE_NAMES, SUPPLIER_MAP } from '../../engine/catalog';
 import { fmtMoney, fmtTime } from '../../engine/util';
 import { Card, Kpi, Money, Pager, Toggle, usePaged, PageHeader } from '../components/common';
+import { Icon } from '../components/Icon';
+import { ProductIcon } from '../components/ProductIcon';
 
 type ResultFilter = 'all' | 'ok' | 'fail';
 
@@ -29,7 +31,7 @@ function intOrNaN(v: string): number {
 
 export function AutomationScreen() {
   const s = useGame();
-  const { storeId: uiStoreId } = useUi();
+  const { storeId: uiStoreId, automationPreset } = useUi();
 
   const limit = ruleLimit(s.stage);
 
@@ -43,6 +45,11 @@ export function AutomationScreen() {
   const [fQty, setFQty] = useState<string>('20');
   const [fEnabled, setFEnabled] = useState<boolean>(true);
   const [confirmDel, setConfirmDel] = useState<string | null>(null);
+  const [presetHint, setPresetHint] = useState<string | null>(null);
+  const formRef = useRef<HTMLDivElement>(null);
+  const scrollToForm = () => {
+    requestAnimationFrame(() => formRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
+  };
 
   const unlocked = PRODUCTS.filter((p) => isProductUnlocked(s, p.id));
   const groups = Object.keys(CATEGORIES)
@@ -71,6 +78,7 @@ export function AutomationScreen() {
 
   const resetForm = () => {
     setEditId(null);
+    setPresetHint(null);
     setFStore(defaultStore);
     setFProduct('');
     setFSupplier('');
@@ -102,8 +110,46 @@ export function AutomationScreen() {
     setFMin(String(r.minStock));
     setFQty(String(r.orderQty));
     setFEnabled(r.enabled);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    setPresetHint(null);
+    scrollToForm();
   };
+
+  // «Настроить автозаказ» из уведомления или с полки
+  useEffect(() => {
+    const pr = automationPreset;
+    if (!pr?.token) return;
+    const st = getStore(s, pr.storeId ?? '') ?? getStore(s, uiStoreId) ?? s.stores[0];
+    if (!st) return;
+    const pid = pr.productId && PRODUCT_MAP[pr.productId] ? pr.productId : '';
+    const existing = pid ? s.rules.find((x) => x.storeId === st.id && x.productId === pid) : undefined;
+    if (existing) {
+      setEditId(existing.id);
+      setFStore(existing.storeId);
+      setFProduct(existing.productId);
+      setFSupplier(existing.supplierId);
+      setFMin(String(existing.minStock));
+      setFQty(String(existing.orderQty));
+      setFEnabled(existing.enabled);
+      setPresetHint('Правило для этого товара уже есть — можно изменить порог');
+    } else {
+      const p = pid ? PRODUCT_MAP[pid] : undefined;
+      const cheapest = p
+        ? availableSuppliers(s)
+            .filter((x) => x.categories.includes(p.category))
+            .sort((a, b) => a.priceFactor - b.priceFactor)[0]
+        : undefined;
+      setEditId(null);
+      setFStore(st.id);
+      setFProduct(pid);
+      setFSupplier(cheapest?.id ?? '');
+      setFMin('10');
+      setFQty('30');
+      setFEnabled(true);
+      setPresetHint(null);
+    }
+    scrollToForm();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [automationPreset?.token]);
 
   const onDelete = (id: string) => {
     if (confirmDel !== id) {
@@ -174,6 +220,10 @@ export function AutomationScreen() {
   const storeName = (id: string) => getStore(s, id)?.name ?? id;
   const canCopy = s.stage === 3 && s.stores.length > 1;
   const limitReached = !editId && s.rules.length >= limit;
+  const limitText =
+    s.stage === 1
+      ? `На этапе «${STAGE_NAMES[1]}» можно держать до ${limit} правил. Лимит вырастет после переезда в магазин у дома. Чтобы добавить правило сейчас, удалите или измените существующее.`
+      : `На этапе «${STAGE_NAMES[s.stage]}» можно держать до ${limit} правил. После открытия сети лимит снимается. Чтобы добавить правило сейчас, удалите или измените существующее.`;
 
   return (
     <div className="col gap-lg">
@@ -187,10 +237,16 @@ export function AutomationScreen() {
           </div>
         }
       >
-        Правило автоматически заказывает товар, когда остаток падает НИЖЕ минимума. Если денег не хватает, закупка не проводится, а срабатывание сохраняется как неудачное с недостающей суммой. Повтор — не чаще раза в игровой час.
+        Правило заказывает товар, когда остаток падает ниже минимума. Если денег не хватает, закупка не проводится и в журнале остаётся неудачная попытка; повтор не чаще раза в игровой час.
       </PageHeader>
 
-      <Card title={editId ? `Редактирование правила ${editId}` : 'Новое правило'}>
+      <div ref={formRef}>
+      <Card title={editId ? `Правило ${editId}` : 'Новое правило'}>
+        {presetHint && (
+          <div className="alert info mb">
+            <Icon name="info" size={16} /> {presetHint}
+          </div>
+        )}
         <div className="grid g3">
           <label className="field">
             <span>Магазин</span>
@@ -204,14 +260,14 @@ export function AutomationScreen() {
           </label>
           <label className="field">
             <span>
-              Товар <span className="muted small">(остаток сейчас: {curStock} шт.)</span>
+              Товар <span className="muted small">(сейчас {curStock} шт.)</span>
             </span>
             <select className="select" value={productSel} onChange={(e) => setFProduct(e.target.value)}>
               {groups.map((g) => (
-                <optgroup key={g.cat} label={`${CATEGORIES[g.cat as keyof typeof CATEGORIES].emoji} ${CATEGORIES[g.cat as keyof typeof CATEGORIES].name}`}>
+                <optgroup key={g.cat} label={CATEGORIES[g.cat as keyof typeof CATEGORIES].name}>
                   {g.items.map((p) => (
                     <option key={p.id} value={p.id}>
-                      {p.emoji} {p.name} — {formStore ? stockQty(formStore, p.id) : 0} шт.
+                      {p.name} — {formStore ? stockQty(formStore, p.id) : 0} шт.
                     </option>
                   ))}
                 </optgroup>
@@ -223,17 +279,17 @@ export function AutomationScreen() {
             <select className="select" value={supplierSel} onChange={(e) => setFSupplier(e.target.value)}>
               {suppliers.map((x) => (
                 <option key={x.id} value={x.id}>
-                  {x.emoji} {x.name}
+                  {x.name}
                 </option>
               ))}
             </select>
           </label>
           <label className="field">
-            <span>Минимальный остаток (шт.)</span>
+            <span>Минимум, шт.</span>
             <input className="input num" inputMode="numeric" value={fMin} onChange={(e) => setFMin(e.target.value)} />
           </label>
           <label className="field">
-            <span>Количество для заказа (шт.)</span>
+            <span>Заказать, шт.</span>
             <input className="input num" inputMode="numeric" value={fQty} onChange={(e) => setFQty(e.target.value)} />
           </label>
           <div className="field">
@@ -243,11 +299,11 @@ export function AutomationScreen() {
         </div>
 
         <div className="mt">
-          <div className="bold small">Превью заказа</div>
+          <div className="bold small">Заказ по правилу</div>
           {quote && product ? (
             <div className="col mt">
               <div className="small">
-                Правило: если «{product.name}» &lt; {Number.isFinite(minN) ? minN : '?'} шт. → заказать {Number.isFinite(qtyN) ? qtyN : '?'} шт.
+                Если «{product.name}» меньше {Number.isFinite(minN) ? minN : '?'} шт., заказать {Number.isFinite(qtyN) ? qtyN : '?'} шт.
               </div>
               <div className="row wrap small">
                 <span>
@@ -260,7 +316,7 @@ export function AutomationScreen() {
                   Итого: <Money k={quote.total} />
                 </span>
                 <span>
-                  Деньги в кассе: <Money k={quote.cash} />
+                  В кассе: <Money k={quote.cash} />
                 </span>
               </div>
               {quote.shortfall > 0 && <div className="alert warn">Сейчас не хватает {fmtMoney(quote.shortfall)}</div>}
@@ -275,11 +331,15 @@ export function AutomationScreen() {
           )}
         </div>
 
-        {limitReached && <div className="alert warn mt">Достигнут лимит правил для текущего этапа.</div>}
+        {limitReached && (
+          <div className="alert warn mt">
+            <Icon name="alert" size={16} /> {limitText}
+          </div>
+        )}
 
         <div className="row mt">
           <button className="btn primary" onClick={submit} disabled={limitReached || !productSel || !supplierSel}>
-            {editId ? 'Сохранить' : 'Создать правило'}
+            {editId ? 'Сохранить правило' : 'Создать правило'}
           </button>
           {editId && (
             <button className="btn ghost" onClick={resetForm}>
@@ -288,10 +348,11 @@ export function AutomationScreen() {
           )}
         </div>
       </Card>
+      </div>
 
       <Card title="Правила">
         {s.rules.length === 0 ? (
-          <div className="empty">Правил пока нет. Создайте первое выше: выберите товар, минимальный остаток и размер заказа — склад будет пополняться сам.</div>
+          <div className="empty">Правил пока нет. Выберите товар, минимум и размер заказа — склад будет пополняться сам.</div>
         ) : (
           <div className="table-wrap">
             <table className="t">
@@ -318,7 +379,9 @@ export function AutomationScreen() {
                     <tr key={r.id}>
                       <td>{storeName(r.storeId)}</td>
                       <td>
-                        {p?.emoji} {p?.name ?? r.productId}
+                        <span className="row" style={{ gap: 6, flexWrap: 'nowrap' }}>
+                          <ProductIcon id={r.productId} size={20} /> {p?.name ?? r.productId}
+                        </span>
                       </td>
                       <td className="num">&lt; {r.minStock} шт.</td>
                       <td className="num">{r.orderQty} шт.</td>
@@ -353,12 +416,12 @@ export function AutomationScreen() {
         )}
       </Card>
 
-      <Card title="Журнал автоматизации">
+      <Card title="Журнал автозаказов">
         <div className="grid g4 mb">
-          <Kpi label="Всего срабатываний" value={kpi.total} />
+          <Kpi label="Срабатываний" value={kpi.total} />
           <Kpi label="Успешных" value={kpi.ok} />
           <Kpi label="Неудачных" value={kpi.fail} />
-          <Kpi label="Потрачено на автозакупки" value={<Money k={kpi.spent} />} />
+          <Kpi label="Потрачено" value={<Money k={kpi.spent} />} />
         </div>
         <div className="filters mb">
           <select className="select sm" value={lStore} onChange={(e) => setLStore(e.target.value)}>
@@ -382,7 +445,7 @@ export function AutomationScreen() {
             <option value="ok">Успешно</option>
             <option value="fail">Неудачно</option>
           </select>
-          <input className="input sm" placeholder="Поиск по действию и причине" value={lSearch} onChange={(e) => setLSearch(e.target.value)} />
+          <input className="input sm" placeholder="Поиск по действию" value={lSearch} onChange={(e) => setLSearch(e.target.value)} />
         </div>
         {filtered.length === 0 ? (
           <div className="empty">Записей нет.</div>
@@ -415,9 +478,7 @@ export function AutomationScreen() {
                         <td>{storeName(e.storeId)}</td>
                         <td>
                           <div className="cell-main">{e.action}</div>
-                          <div className="cell-sub">
-                            {p?.emoji} {p?.name ?? e.productId}
-                          </div>
+                          <div className="cell-sub">{p?.name ?? e.productId}</div>
                         </td>
                         <td className="r num">
                           {e.stockBefore} → {e.stockAfter} шт.
@@ -442,7 +503,7 @@ export function AutomationScreen() {
                         <td>
                           {e.opId && (
                             <button className="btn xs ghost" onClick={() => ui.openJournal({ search: e.opId })}>
-                              операция
+                              Операция
                             </button>
                           )}
                         </td>

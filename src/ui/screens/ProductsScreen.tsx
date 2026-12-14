@@ -18,6 +18,8 @@ import type { CategoryId, GameState, Kopecks } from '../../engine/types';
 import { fmtMoney, fmtNum } from '../../engine/util';
 import { game, useGame } from '../../state/gameStore';
 import { Card, Kpi, Seg, SortTh, moneyInputToKopecks, useDebounced, type SortState, PageHeader } from '../components/common';
+import { Icon } from '../components/Icon';
+import { CategoryIcon, ProductIcon } from '../components/ProductIcon';
 import { ui, useUi } from '../uiStore';
 
 type Scope = 'store' | 'network';
@@ -27,7 +29,6 @@ type SortKey = 'name' | 'stock' | 'cost' | 'price' | 'markup' | 'demand' | 'sold
 interface Row {
   id: string;
   name: string;
-  emoji: string;
   category: CategoryId;
   unlocked: boolean;
   inAssortment: boolean;
@@ -63,7 +64,7 @@ function salesLast7(s: GameState, storeId: string | null): Map<string, { units: 
 
 export function ProductsScreen() {
   const s = useGame();
-  const { storeId } = useUi();
+  const { storeId, productsPreset } = useUi();
   const store = getStore(s, storeId) ?? s.stores[0]!;
   const [scope, setScope] = useState<Scope>('store');
   const [view, setView] = useState<View>('all');
@@ -72,6 +73,18 @@ export function ProductsScreen() {
   const [showLocked, setShowLocked] = useState(false);
   const [sort, setSort] = useState<SortState<SortKey>>({ key: 'sold', dir: 'desc' });
   const q = useDebounced(search.trim().toLowerCase(), 150);
+
+  // Переход к товару извне (полка, уведомление): поиск по названию и сброс фильтров, чтобы товар был виден.
+  useEffect(() => {
+    const pid = productsPreset?.productId;
+    if (!pid) return;
+    const p = PRODUCT_MAP[pid];
+    if (!p) return;
+    setSearch(p.name);
+    setView('all');
+    setCat((c) => (c === 'all' || c === p.category ? c : 'all'));
+    if (!isProductUnlocked(s, pid)) setShowLocked(true);
+  }, [productsPreset?.token]);
 
   // Пересчитываем продажи не на каждом тике, а при смене дня/магазина/количества операций (с шагом)
   const opsBucket = Math.floor(s.operations.length / 25);
@@ -99,7 +112,6 @@ export function ProductsScreen() {
       return {
         id: p.id,
         name: p.name,
-        emoji: p.emoji,
         category: p.category,
         unlocked: isProductUnlocked(s, p.id),
         inAssortment: scope === 'store' ? store.assortment.includes(p.id) : s.stores.some((st) => st.assortment.includes(p.id)),
@@ -183,27 +195,43 @@ export function ProductsScreen() {
             value={scope}
             onChange={setScope}
             options={[
-              { value: 'store', label: `🏪 ${store.name}` },
-              { value: 'network', label: `🌐 Вся сеть (${s.stores.length})` },
+              {
+                value: 'store',
+                label: (
+                  <span className="row" style={{ gap: 4 }}>
+                    <Icon name="store" size={16} />
+                    {store.name}
+                  </span>
+                ),
+              },
+              {
+                value: 'network',
+                label: (
+                  <span className="row" style={{ gap: 4 }}>
+                    <Icon name="network" size={16} />
+                    Вся сеть ({s.stores.length})
+                  </span>
+                ),
+              },
             ]}
           />
         }
       >
-        Розничные цены общие для всей сети. Остатки, себестоимость и витрина — у каждого магазина свои. Наценка считается к самой выгодной закупочной цене у доступных поставщиков. Множитель спроса меняется адаптивной моделью (см. «Аналитика и спрос»).
+        Цены общие для сети, остатки и витрина — у каждого магазина свои. Наценка считается к лучшей закупочной цене, спрос меняет модель из «Аналитики».
       </PageHeader>
 
       <div className="grid g4">
-        <Kpi label="📋 На витрине" value={scope === 'store' ? `${store.assortment.length} / ${limit}` : assortmentRows.length} sub={scope === 'store' ? 'товаров в ассортименте / максимум' : 'разных товаров во всех магазинах'} accent="var(--sky)" />
-        <Kpi label="📦 Склад" value={`${fmtNum(units)} / ${fmtNum(cap)}`} sub="единиц товара / вместимость" accent="var(--violet)" />
-        <Kpi label="💼 Стоимость запасов" value={fmtMoney(stockValue)} sub="по себестоимости закупки" accent="var(--gold)" />
+        <Kpi label="На витрине" value={scope === 'store' ? `${store.assortment.length} / ${limit}` : assortmentRows.length} sub={scope === 'store' ? 'товаров / максимум' : 'товаров во всех магазинах'} accent="var(--sky)" />
+        <Kpi label="Склад" value={`${fmtNum(units)} / ${fmtNum(cap)}`} sub="единиц / вместимость" accent="var(--violet)" />
+        <Kpi label="Запасы" value={fmtMoney(stockValue)} sub="по себестоимости закупки" accent="var(--gold)" />
         <Kpi
-          label="⚠️ Нет в наличии / мало"
+          label="Нет / мало"
           value={
             <span>
               <span className={outCount ? 'neg' : ''}>{outCount}</span> / <span className={lowCount ? 'gold' : ''}>{lowCount}</span>
             </span>
           }
-          sub={`товаров витрины: 0 шт. / меньше ${LOW_STOCK} шт.`}
+          sub={`0 шт. / меньше ${LOW_STOCK} шт.`}
           accent="var(--red)"
           onClick={() => setView(outCount ? 'out' : 'low')}
           title="Показать проблемные товары"
@@ -212,10 +240,11 @@ export function ProductsScreen() {
 
       <Card
         title="Каталог"
-        sub={`Найдено: ${filtered.length}. Цена применяется сразу ко всем магазинам и к будущим продажам; прошлые операции не меняются.`}
+        sub={`Найдено: ${filtered.length}. Новая цена действует во всех магазинах для будущих продаж, прошлые операции не меняются.`}
         actions={
           <button className="btn sm" onClick={() => ui.openTrade({ tab: 'buy' })}>
-            🚚 К закупкам
+            <Icon name="truck" size={16} />
+            Закупить
           </button>
         }
       >
@@ -230,8 +259,8 @@ export function ProductsScreen() {
               <option value="all">Все категории</option>
               {(Object.keys(CATEGORIES) as CategoryId[]).map((c) => (
                 <option key={c} value={c}>
-                  {CATEGORIES[c].emoji} {CATEGORIES[c].name}
-                  {CATEGORIES[c].stage > s.stage ? ` 🔒` : ''}
+                  {CATEGORIES[c].name}
+                  {CATEGORIES[c].stage > s.stage ? ' (закрыта)' : ''}
                 </option>
               ))}
             </select>
@@ -292,12 +321,18 @@ export function ProductsScreen() {
               {filtered.map((r) => (
                 <tr key={r.id} style={{ opacity: r.unlocked ? 1 : 0.45 }}>
                   <td>
-                    <div className="cell-main">
-                      {r.emoji} {r.name}
+                    <div className="cell-main row" style={{ gap: 6 }}>
+                      <ProductIcon id={r.id} size={20} />
+                      {r.name}
                     </div>
-                    <div className="cell-sub">
-                      {CATEGORIES[r.category].emoji} {CATEGORIES[r.category].name}
-                      {!r.unlocked && ` · 🔒 откроется на этапе «${STAGE_NAMES[CATEGORIES[r.category].stage]}»`}
+                    <div className="cell-sub row" style={{ gap: 4 }}>
+                      <CategoryIcon id={r.category} size={18} />
+                      {CATEGORIES[r.category].name}
+                      {!r.unlocked && (
+                        <>
+                          <Icon name="lock" size={14} />этап «{STAGE_NAMES[CATEGORIES[r.category].stage]}»
+                        </>
+                      )}
                     </div>
                   </td>
                   <td className={`r num ${r.inAssortment && r.stock === 0 ? 'neg bold' : r.inAssortment && r.stock < LOW_STOCK ? 'gold' : ''}`}>{r.stock}</td>
@@ -306,7 +341,15 @@ export function ProductsScreen() {
                   <td className="r">
                     <PriceInput productId={r.id} price={r.price} disabled={!r.unlocked} />
                     <div className="cell-sub" title="Привлекательность цены для покупателя: (рекомендованная цена / ваша цена)^1,6">
-                      {r.attract >= 1.15 ? '😍 дёшево' : r.attract >= 0.9 ? '🙂 норма' : r.attract >= 0.6 ? '😐 дороговато' : '😠 дорого'}
+                      {r.attract >= 1.15 ? (
+                        <span className="pos">дёшево</span>
+                      ) : r.attract >= 0.9 ? (
+                        'норма'
+                      ) : r.attract >= 0.6 ? (
+                        <span className="gold">дороговато</span>
+                      ) : (
+                        <span className="neg">дорого</span>
+                      )}
                     </div>
                   </td>
                   <td className={`r num ${r.markup !== null && r.markup < 0 ? 'neg' : ''}`}>{r.markup !== null ? `${Math.round(r.markup)}%` : '—'}</td>
@@ -316,7 +359,17 @@ export function ProductsScreen() {
                   <td>
                     {scope === 'store' ? (
                       <button className={`btn xs ${r.inAssortment ? '' : 'ghost'}`} disabled={!r.unlocked} onClick={() => toggleAssortment(r)} title={r.inAssortment ? 'Убрать с витрины (только при нулевом остатке)' : 'Добавить на витрину'}>
-                        {r.inAssortment ? '✅ на витрине' : '➕ добавить'}
+                        {r.inAssortment ? (
+                          <>
+                            <Icon name="check" size={14} />
+                            На витрине
+                          </>
+                        ) : (
+                          <>
+                            <Icon name="plus" size={14} />
+                            Добавить
+                          </>
+                        )}
                       </button>
                     ) : (
                       <span className="small muted">
@@ -326,11 +379,11 @@ export function ProductsScreen() {
                   </td>
                   <td className="r">
                     <div className="row" style={{ justifyContent: 'flex-end', gap: 4 }}>
-                      <button className="btn xs" disabled={!r.unlocked} onClick={() => ui.openTrade({ tab: 'buy', productId: r.id })} title="Заказать у поставщика">
-                        🚚
+                      <button className="btn xs" disabled={!r.unlocked} onClick={() => ui.openTrade({ tab: 'buy', productId: r.id })} title="Заказать у поставщика" aria-label="Заказать у поставщика">
+                        <Icon name="truck" size={16} />
                       </button>
-                      <button className="btn xs" onClick={() => ui.openJournal({ search: r.name, storeId: scope === 'store' ? store.id : undefined })} title="Все операции с товаром в журнале">
-                        📜
+                      <button className="btn xs" onClick={() => ui.openJournal({ search: r.name, storeId: scope === 'store' ? store.id : undefined })} title="Операции с товаром в журнале" aria-label="Операции с товаром в журнале">
+                        <Icon name="journal" size={16} />
                       </button>
                     </div>
                   </td>
@@ -339,7 +392,7 @@ export function ProductsScreen() {
               {!filtered.length && (
                 <tr>
                   <td colSpan={11} className="empty">
-                    Ничего не найдено — измените фильтры
+                    Ничего не найдено. Измените фильтры.
                   </td>
                 </tr>
               )}
@@ -348,10 +401,10 @@ export function ProductsScreen() {
         </div>
         <div className="row wrap small muted mt">
           <span>
-            <b>Себест. ед.</b> — средневзвешенная стоимость закупки единицы, лежащей на складе (по ней списывается себестоимость при продаже).
+            <b>Себест. ед.</b> — средневзвешенная закупочная цена единицы на складе, списывается при продаже.
           </span>
           <span>
-            <b>Цена</b> — введите новую и нажмите Enter. Допустимо от 50% базовой закупочной цены до трёх рекомендованных розничных.
+            <b>Цена</b> — введите и нажмите Enter. Допустимо от 50% базовой закупочной цены до трёх рекомендованных розничных.
           </span>
         </div>
       </Card>
@@ -389,13 +442,14 @@ function PriceInput({ productId, price, disabled }: { productId: string; price: 
             const r = game.act((st) => setPrice(st, productId, p.baseRetail));
             if (r.ok) ui.toast('ok', `Цена «${p.name}» возвращена к рекомендованной: ${fmtMoney(p.baseRetail)}`);
           }}
+          aria-label="Вернуть рекомендованную цену"
         >
-          ↺
+          <Icon name="refresh" size={14} />
         </button>
       )}
       <input
         className="input num sm"
-        style={{ width: 82 }}
+        style={{ width: 76 }}
         inputMode="decimal"
         disabled={disabled}
         value={v}

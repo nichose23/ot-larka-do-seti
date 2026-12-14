@@ -1,0 +1,33 @@
+/* Панель магазина: полки списком, быстрые действия, лента событий */
+.home-actions { gap: var(--s2); }
+.home-actions .btn { justify-content: flex-start; }
+.home-close { grid-column: 1 / -1; flex-wrap: wrap; }
+.home-close-left { margin-left: auto; font-size: 12px; font-weight: 500; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.home-actions-notes { gap: 4px; margin-top: var(--s2); }
+.home-actions-notes:empty { display: none; }
+
+.home-shelves { gap: 6px; }
+.home-shelf {
+  display: flex; align-items: center; gap: var(--s3); padding: 8px 10px; border-radius: var(--r);
+  background: var(--surface-2); border: 1px solid var(--border);
+}
+.home-shelf.low { border-color: color-mix(in srgb, var(--warn) 45%, transparent); background: var(--warn-soft); }
+.home-shelf.out { border-color: color-mix(in srgb, var(--neg) 45%, transparent); background: var(--neg-soft); }
+.home-shelf-main { display: flex; flex-direction: column; gap: 4px; }
+.home-shelf-name { font-size: 13px; font-weight: 600; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.home-shelf-bar { height: 4px; border-radius: 9px; background: var(--surface-3); overflow: hidden; }
+.home-shelf-bar > div { height: 100%; background: var(--pos); border-radius: 9px; transition: width 0.3s var(--ease); }
+.home-shelf.low .home-shelf-bar > div { background: var(--warn); }
+.home-shelf.out .home-shelf-bar > div { background: var(--neg); }
+.home-shelf > .btn { flex: none; }
+
+.home-feed-ico { color: var(--text-3); margin-top: 2px; }
+.feed-item.stockout .home-feed-ico { color: var(--neg); }
+.feed-item.automation_fail .home-feed-ico, .feed-item.warning .home-feed-ico { color: var(--warn); }
+.feed-item.stage .home-feed-ico, .feed-item.store .home-feed-ico, .feed-item.sale .home-feed-ico { color: var(--pos); }
+
+.home-loc-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+@container panel (max-width: 440px) {
+  .home-close-left { margin-left: 0; width: 100%; text-align: left; }
+}

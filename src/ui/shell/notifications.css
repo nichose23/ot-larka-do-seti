@@ -1,0 +1,15 @@
+/* Дополнения к .notif-* из styles.css: списки, пустое состояние, иконки строк центра */
+.notif-main { flex: 1; min-width: 0; }
+.notif-card .notif-x, .notif-row .notif-x { width: 28px; height: 28px; flex: none; }
+.notif-list { margin: 6px 0 0; padding-left: 16px; font-size: 12px; color: var(--text-2); }
+.notif-list li { margin: 1px 0; }
+.notif-list-more { list-style: none; margin-left: -16px; color: var(--text-2); }
+.notif-head-actions { display: flex; align-items: center; gap: 4px; }
+.notif-empty { display: flex; gap: var(--s2, 8px); align-items: flex-start; padding: 12px 4px; font-size: 13px; color: var(--text-2); }
+.notif-empty .ico { color: var(--pos); flex: none; margin-top: 1px; }
+.notif-row .notif-ico { width: 28px; height: 28px; }
+.notif-row .notif-ico.danger { color: var(--neg); background: var(--neg-soft); }
+.notif-row .notif-ico.warn { color: var(--accent); background: var(--accent-soft); }
+.notif-row .notif-ico.success { color: var(--pos); background: var(--pos-soft); }
+.notif-row .notif-actions { margin-top: 8px; }
+.notif-row .notif-title { font-size: 13px; }

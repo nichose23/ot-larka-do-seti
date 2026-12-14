@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { fmtMoney } from '../../engine/util';
 import { ui, useUi } from '../uiStore';
 import { Icon, type IconName } from './Icon';
@@ -8,32 +9,24 @@ export function Money({ k, sign, className = '', colored }: { k: number; sign?: 
   return <span className={`money ${cls} ${className}`}>{fmtMoney(k, { sign })}</span>;
 }
 
-/** Единый заголовок экрана: иконка, надзаголовок, название, описание и действия справа. */
+/**
+ * Вступление игровой панели: короткое пояснение и действия. Название и иконку раздела показывает шапка панели,
+ * поэтому icon, kicker и title здесь не рисуются (оставлены в сигнатуре для совместимости разделов).
+ */
 export function PageHeader({
-  icon,
-  kicker,
-  title,
   children,
   actions,
 }: {
-  icon: IconName;
+  icon?: IconName;
   kicker?: ReactNode;
-  title: ReactNode;
+  title?: ReactNode;
   children?: ReactNode;
   actions?: ReactNode;
 }) {
+  if (!children && !actions) return null;
   return (
-    <div className="page-head">
-      <div className="page-title">
-        <div className="page-ico">
-          <Icon name={icon} size={24} />
-        </div>
-        <div className="grow">
-          {kicker && <div className="page-kicker">{kicker}</div>}
-          <h1>{title}</h1>
-          {children && <p>{children}</p>}
-        </div>
-      </div>
+    <div className="panel-intro">
+      {children && <p className="grow">{children}</p>}
       {actions && <div className="row wrap">{actions}</div>}
     </div>
   );
@@ -82,11 +75,17 @@ export function Kpi({
 
 export function Modal({ title, onClose, children, wide }: { title: ReactNode; onClose: () => void; children: ReactNode; wide?: boolean }) {
   useEffect(() => {
-    const h = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', h);
-    return () => window.removeEventListener('keydown', h);
+    // Esc закрывает сначала окно, а не панель под ним
+    const h = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.stopImmediatePropagation();
+      onClose();
+    };
+    window.addEventListener('keydown', h, true);
+    return () => window.removeEventListener('keydown', h, true);
   }, [onClose]);
-  return (
+  // Окно рисуется в body: игровые панели создают свой контекст (контейнерные запросы, прокрутка)
+  return createPortal(
     <div className="modal-back" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className={`modal ${wide ? 'wide' : ''}`} role="dialog" aria-modal="true">
         <div className="modal-head">
@@ -97,18 +96,22 @@ export function Modal({ title, onClose, children, wide }: { title: ReactNode; on
         </div>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
+const TOAST_ICON: Record<'ok' | 'err' | 'warn' | 'info', IconName> = { ok: 'check', err: 'alert', warn: 'alert', info: 'info' };
+
 export function Toasts() {
   const { toasts } = useUi();
-  const icon = { ok: '✅', err: '⛔', warn: '⚠️', info: 'ℹ️' } as const;
   return (
     <div className="toasts" aria-live="polite">
       {toasts.map((t) => (
-        <div key={t.id} className={`toast ${t.kind}`} onClick={() => ui.dismiss(t.id)}>
-          <span>{icon[t.kind]}</span>
+        <div key={t.id} className={`toast ${t.kind}`} onClick={() => ui.dismiss(t.id)} role={t.kind === 'err' ? 'alert' : 'status'}>
+          <span className="toast-ico">
+            <Icon name={TOAST_ICON[t.kind]} size={16} />
+          </span>
           <span>{t.text}</span>
         </div>
       ))}

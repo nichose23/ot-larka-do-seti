@@ -1,0 +1,23 @@
+/* Панель «Персонал»: дополнения к .staff-* и .network-row из styles.css */
+.staff-ico { width: 40px; height: 40px; border-radius: var(--r); display: grid; place-items: center; flex: none; background: var(--accent-soft); color: var(--accent); }
+.staff-card h3 { font-size: 14.5px; }
+.staff-kv { font-size: 12.5px; gap: 4px 16px; }
+.staff-lock { display: flex; flex-direction: column; align-items: flex-start; }
+.staff-lock .btn { margin-top: var(--s2); }
+.staff-chip .av .ico { color: var(--accent); }
+
+.staff-net { gap: 4px; }
+.staff-net-row {
+  width: 100%; padding: 8px 10px; border-radius: var(--r); border: 1px solid var(--border); background: var(--surface-2);
+  color: inherit; text-align: left; cursor: pointer; font-size: 13px;
+}
+.staff-net-row:hover { border-color: var(--border-strong); background: var(--surface-hover); }
+.staff-net-row.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-ring); }
+.staff-net .network-row { grid-template-columns: minmax(0, 1fr) 88px 120px; }
+.staff-net .network-row > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.staff-net > .network-row:not(.staff-net-row) { padding: 0 11px; }
+.staff-net-total { border-top: 1px dashed var(--border-strong); padding-top: 8px !important; margin-top: 4px; }
+
+@container panel (max-width: 440px) {
+  .staff-net .network-row { grid-template-columns: minmax(0, 1fr) 56px 96px; gap: 8px; }
+}

@@ -230,12 +230,15 @@ export interface GameState {
   tutorialDismissed: boolean;
 }
 
+// Эфемерные события для анимаций сцены (не сохраняются). productIds привязывает покупателя к полке товара.
 export interface VisualEvent {
   type: 'customer' | 'sale' | 'stockout' | 'queue' | 'delivery' | 'expense' | 'automation';
   storeId: string;
   amount?: Kopecks;
   emoji?: string;
   label?: string;
+  productIds?: string[];
+  source?: OpSource;
 }
 
 export interface TickContext {

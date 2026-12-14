@@ -12,7 +12,7 @@ const root = createRoot(document.getElementById('root')!);
 root.render(
   <div className="boot" role="status">
     <div className="boot-inner">
-      <div className="boot-logo">🏪</div>
+      <div className="boot-mark">К</div>
       <div>Загрузка сохранения…</div>
     </div>
   </div>,

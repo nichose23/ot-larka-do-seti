@@ -6,6 +6,7 @@ import type { ExpenseCategory } from '../../engine/types';
 import { fmtMoney, pct } from '../../engine/util';
 import { game, newRequestId, useGame } from '../../state/gameStore';
 import { BarChart, Card, Kpi, Money, moneyInputToKopecks, Seg, shortMoneyAxis, PageHeader } from '../components/common';
+import { Icon } from '../components/Icon';
 import { ui, useUi } from '../uiStore';
 
 export function FinanceScreen() {
@@ -37,7 +38,7 @@ export function FinanceScreen() {
         kicker="Деньги"
         title="Финансы"
       >
-        Все показатели считаются из журнала операций. Нажмите на показатель, чтобы увидеть операции, из которых он сложился.
+        Показатели считаются по журналу операций. Нажмите на показатель, чтобы открыть его операции.
       </PageHeader>
 
       <Card>
@@ -53,19 +54,19 @@ export function FinanceScreen() {
             />
             {kind !== 'all' && (
               <div className="row">
-                <button className="btn sm" disabled={index <= 1} onClick={() => setOffset(offset + 1)}>
-                  ‹
+                <button className="btn sm" disabled={index <= 1} onClick={() => setOffset(offset + 1)} aria-label="Предыдущий период" title="Предыдущий период">
+                  <Icon name="chevronLeft" size={16} />
                 </button>
                 <b className="small">{range.label}</b>
-                <button className="btn sm" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - 1))}>
-                  ›
+                <button className="btn sm" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - 1))} aria-label="Следующий период" title="Следующий период">
+                  <Icon name="chevronRight" size={16} />
                 </button>
               </div>
             )}
             {kind === 'all' && <b className="small">{range.label}</b>}
           </div>
           <select className="select" value={scope} onChange={(e) => setScope(e.target.value)}>
-            {s.stores.length > 1 && <option value="all">🏬 Вся сеть</option>}
+            {s.stores.length > 1 && <option value="all">Вся сеть</option>}
             {s.stores.map((x) => (
               <option key={x.id} value={x.id}>
                 {x.name}
@@ -76,18 +77,18 @@ export function FinanceScreen() {
       </Card>
 
       <div className="grid g4">
-        <Kpi label="💵 Выручка" value={fmtMoney(m.revenue)} sub={`${m.salesCount} продаж · ${m.unitsSold} шт.`} accent="var(--mint)" onClick={() => journal({ type: 'sale' })} />
-        <Kpi label="📦 Себестоимость проданного" value={fmtMoney(m.cogs)} sub="Закупочная стоимость именно проданных единиц" accent="var(--sky)" onClick={() => journal({ type: 'sale' })} />
-        <Kpi label="📈 Валовая прибыль" value={<Money k={m.gross} colored />} sub={`Выручка − себестоимость · маржа ${pct(margin)}`} accent="var(--mint)" />
-        <Kpi label="🧾 Операционные расходы" value={fmtMoney(m.opex)} sub="Аренда, зарплаты, логистика, коммуналка, реклама" accent="var(--red)" onClick={() => journal({ type: 'expense' })} />
-        <Kpi label="🏆 Чистая прибыль" value={<Money k={m.net} colored />} sub="Валовая прибыль − операционные расходы" accent="var(--gold)" />
-        <Kpi label="🚚 Закупки товаров" value={fmtMoney(m.purchases)} sub={`${m.purchaseCount} поставок · ${m.purchaseUnits} шт. (в запасы, не в расходы)`} accent="var(--sky)" onClick={() => journal({ type: 'purchase' })} />
-        <Kpi label="👤 Забрано владельцем" value={fmtMoney(m.withdrawals)} sub="Не является расходом бизнеса" accent="var(--gold)" onClick={() => journal({ type: 'withdrawal' })} />
-        <Kpi label="🔁 Изменение денег за период" value={<Money k={m.cashDelta} colored sign />} sub={`${m.opsCount} операций в журнале`} accent="var(--violet)" onClick={() => journal({})} />
+        <Kpi label="Выручка" value={fmtMoney(m.revenue)} sub={`${m.salesCount} продаж · ${m.unitsSold} шт.`} accent="var(--mint)" onClick={() => journal({ type: 'sale' })} />
+        <Kpi label="Себестоимость проданного" value={fmtMoney(m.cogs)} sub="Закупочная цена проданных единиц" accent="var(--sky)" onClick={() => journal({ type: 'sale' })} />
+        <Kpi label="Валовая прибыль" value={<Money k={m.gross} colored />} sub={`Выручка − себестоимость · маржа ${pct(margin)}`} accent="var(--mint)" />
+        <Kpi label="Операционные расходы" value={fmtMoney(m.opex)} sub="Аренда, зарплаты, логистика, коммуналка, реклама" accent="var(--red)" onClick={() => journal({ type: 'expense' })} />
+        <Kpi label="Чистая прибыль" value={<Money k={m.net} colored />} sub="Валовая прибыль − операционные расходы" accent="var(--gold)" />
+        <Kpi label="Закупки товаров" value={fmtMoney(m.purchases)} sub={`${m.purchaseCount} поставок · ${m.purchaseUnits} шт. · в запасы, не в расходы`} accent="var(--sky)" onClick={() => journal({ type: 'purchase' })} />
+        <Kpi label="Забрано владельцем" value={fmtMoney(m.withdrawals)} sub="Не расход бизнеса" accent="var(--gold)" onClick={() => journal({ type: 'withdrawal' })} />
+        <Kpi label="Изменение денег за период" value={<Money k={m.cashDelta} colored sign />} sub={`${m.opsCount} операций в журнале`} accent="var(--violet)" onClick={() => journal({})} />
       </div>
 
       <div className="grid g2">
-        <Card title="📊 Динамика по дням" sub="Выручка, валовая и чистая прибыль">
+        <Card title="Динамика по дням" sub="Выручка, валовая и чистая прибыль">
           <BarChart
             labels={series.map((d) => `Д${d.day}`)}
             series={[
@@ -98,7 +99,7 @@ export function FinanceScreen() {
             format={shortMoneyAxis}
           />
         </Card>
-        <Card title="🧾 Операционные расходы по статьям" sub={range.label}>
+        <Card title="Операционные расходы по статьям" sub={range.label}>
           <div className="table-wrap">
             <table className="t">
               <thead>
@@ -128,7 +129,7 @@ export function FinanceScreen() {
             </table>
           </div>
           <div className="small muted mt">
-            Ежедневно в 22:00 по каждому магазину:{' '}
+            Списывается ежедневно в 22:00:{' '}
             {scopeStores.map((st) => {
               const f = dailyFixedCosts(st);
               return `${st.name} — аренда ${fmtMoney(f.rent)}, коммуналка ${fmtMoney(f.utilities)}, зарплаты ${fmtMoney(f.salary)}`;
@@ -139,7 +140,7 @@ export function FinanceScreen() {
       </div>
 
       <div className="grid g2">
-        <Card title="🧮 Денежный баланс по формуле" sub={`${sid ? getStore(s, sid)?.name : 'Вся сеть'} · за всё время`}>
+        <Card title="Денежный баланс по формуле" sub={`${sid ? getStore(s, sid)?.name : 'Вся сеть'} · за всё время`}>
           <div className="formula">
             <div>
               Начальный баланс <span className="num">{fmtMoney(initial)}</span>
@@ -172,16 +173,26 @@ export function FinanceScreen() {
               </div>
             )}
             <div className="formula-total">
-              = <b className="num">{fmtMoney(formula)}</b> · фактически в кассе <b className="num">{fmtMoney(cashNow)}</b> {formula === cashNow ? '✅ сходится' : '❌ расхождение'}
+              = <b className="num">{fmtMoney(formula)}</b> · фактически в кассе <b className="num">{fmtMoney(cashNow)}</b> {formula === cashNow ? (
+                <span className="badge ok">
+                  <Icon name="check" size={14} />
+                  сходится
+                </span>
+              ) : (
+                <span className="badge fail">
+                  <Icon name="alert" size={14} />
+                  расхождение
+                </span>
+              )}
             </div>
           </div>
           <div className="small muted mt">
-            Закупка товара не вычитается из прибыли второй раз: купленный товар становится запасом, а в прибыли учитывается его себестоимость в момент продажи. За всё
-            время: закупки {fmtMoney(allTime.purchases)} − себестоимость проданного {fmtMoney(allTime.cogs)} = {fmtMoney(allTime.purchases - allTime.cogs)} осталось в
-            товарных запасах.
+            Закупка становится запасом, в прибыль попадает только себестоимость проданного. За всё время: закупки {fmtMoney(allTime.purchases)} − себестоимость
+            проданного {fmtMoney(allTime.cogs)} = {fmtMoney(allTime.purchases - allTime.cogs)} в товарных запасах.
           </div>
           <button className="btn sm mt" onClick={() => ui.openJournal({ type: 'all' })}>
-            Открыть сверку в журнале →
+            <Icon name="journal" size={16} />
+            Открыть сверку в журнале
           </button>
         </Card>
         <MoneyPanel />
@@ -213,24 +224,24 @@ function MoneyPanel() {
   const safe = Math.max(0, store.cash - (reserve.rent + reserve.utilities + reserve.salary) * 2);
 
   return (
-    <Card title="👛 Деньги бизнеса и личные деньги" sub="Личные деньги владельца всегда хранятся отдельно от касс магазинов">
+    <Card title="Деньги бизнеса и личные деньги" sub="Личные деньги хранятся отдельно от касс магазинов">
       <div className="grid g3">
-        <Kpi label="Касса выбранного магазина" value={<Money k={store.cash} />} accent="var(--mint)" />
+        <Kpi label="Касса магазина" value={<Money k={store.cash} />} accent="var(--mint)" />
         <Kpi label="Деньги всей сети" value={<Money k={network} />} accent="var(--sky)" />
-        <Kpi label="👤 Личные деньги" value={<span className="gold">{fmtMoney(s.personalCash)}</span>} accent="var(--gold)" />
+        <Kpi label="Личные деньги" value={<span className="gold">{fmtMoney(s.personalCash)}</span>} accent="var(--gold)" />
       </div>
       <div className="mt">
         <Seg
           value={mode}
           onChange={setMode}
           options={[
-            { value: 'withdraw', label: '💸 Забрать себе' },
-            { value: 'invest', label: '📥 Вложить в бизнес' },
-            ...(s.stores.length > 1 ? [{ value: 'transfer' as const, label: '🔁 Перевод между точками' }] : []),
+            { value: 'withdraw', label: 'Забрать себе' },
+            { value: 'invest', label: 'Вложить в бизнес' },
+            ...(s.stores.length > 1 ? [{ value: 'transfer' as const, label: 'Перевод между точками' }] : []),
           ]}
         />
       </div>
-      <div className="row wrap mt" style={{ alignItems: 'flex-end' }}>
+      <div className={`grid ${mode === 'transfer' ? 'g3' : 'g2'} mt`} style={{ alignItems: 'end' }}>
         <div className="field">
           <label>{mode === 'transfer' ? 'Откуда' : 'Магазин'}</label>
           <select className="select" value={store.id} onChange={(e) => setFrom(e.target.value)}>
@@ -257,21 +268,23 @@ function MoneyPanel() {
         )}
         <div className="field">
           <label>Сумма, ₽</label>
-          <input className="input num" style={{ width: 140 }} inputMode="decimal" value={amount} placeholder="0" onChange={(e) => setAmount(e.target.value)} />
+          <input className="input num" inputMode="decimal" value={amount} placeholder="0" onChange={(e) => setAmount(e.target.value)} />
         </div>
+      </div>
+      <div className="row wrap mt">
         {mode === 'withdraw' && (
           <button className="btn sm" onClick={() => setAmount(String(Math.floor(safe / 100)))} title="Касса минус запас на 2 дня обязательных платежей">
             Свободные: {fmtMoney(Math.floor(safe / 100) * 100)}
           </button>
         )}
         <button className="btn primary" disabled={!(k > 0)} onClick={run}>
-          Провести
+          {mode === 'withdraw' ? 'Забрать деньги' : mode === 'invest' ? 'Вложить деньги' : 'Перевести деньги'}
         </button>
       </div>
       <div className="small muted mt">
-        {mode === 'withdraw' && 'Изъятие уменьшает деньги магазина и увеличивает ваши личные деньги. Это не расход бизнеса — чистая прибыль не меняется.'}
-        {mode === 'invest' && 'Вложение переводит ваши личные деньги в кассу магазина. Это не выручка — прибыль не меняется.'}
-        {mode === 'transfer' && 'Перевод между точками не меняет общие деньги сети: в одном магазине минус, в другом плюс.'}
+        {mode === 'withdraw' && 'Деньги уходят из кассы в личные. Это не расход: чистая прибыль не меняется.'}
+        {mode === 'invest' && 'Личные деньги уходят в кассу магазина. Это не выручка: прибыль не меняется.'}
+        {mode === 'transfer' && 'Общие деньги сети не меняются: в одном магазине минус, в другом плюс.'}
       </div>
     </Card>
   );

@@ -3,7 +3,7 @@
 ## Где остановились
 
 - Ветка: `redesign/global-ui` (от `main` @ `d73b58d`), отправлена в `nichose23/ot-larka-do-seti`.
-- Редизайн завершён, открыт Pull Request в `main`. Подробности — в `PROJECT_STATUS.md`.
+- Редизайн завершён, открыт Pull Request #1 в `main`: https://github.com/nichose23/ot-larka-do-seti/pull/1 Подробности — в `PROJECT_STATUS.md`.
 - Следующий шаг: ревью PR и просмотр скриншотов, затем слияние.
 
 ## Как проверить

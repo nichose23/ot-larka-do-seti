@@ -1,16 +1,39 @@
-// Проверка вёрстки после редизайна: обходит все экраны в светлой и тёмной теме
-// на трёх ширинах и ищет горизонтальную прокрутку страницы, ошибки в консоли
-// и текст с недостаточным контрастом (WCAG AA: 4,5 : 1 для обычного текста, 3 : 1 для крупного).
-// Запуск: npm run build && npx vite preview --port 4173 & node scripts/ui-audit.mjs
+// Визуальный аудит игровой оболочки: обходит мир и все разделы на семи размерах экрана
+// (светлая тема везде, тёмная — на 1440×900 и 390×844) и проверяет:
+//  - у страницы нет прокрутки (игра занимает ровно экран);
+//  - плашки HUD, dock, панель раздела, трекер цели и лента событий не выходят за экран и не перекрывают друг друга;
+//  - содержимое панели не шире самой панели, подписи dock не обрезаны;
+//  - текст в интерфейсе проходит порог контраста WCAG AA (4,5 : 1, крупный — 3 : 1);
+//  - в консоли нет ошибок.
+// Заодно снимает скриншоты ключевых состояний в папку screenshots/.
+// Запуск: npm run build && npx vite preview --port 4173 & npm run audit:ui
+import { mkdirSync, writeFileSync } from 'node:fs';
 import puppeteer from 'puppeteer-core';
 
 const BASE = process.env.BASE_URL ?? 'http://127.0.0.1:4173/';
-// на телефоне в нижней панели короткие подписи: «Закупки», «Товары» — ищем по первому слову
-const SCREENS = ['Магазин', 'Закупки и касса', 'Товары и цены', 'Финансы', 'Журнал операций', 'Автоматизация', 'Аналитика и спрос', 'Развитие'];
+const SHOTS = process.env.SHOTS ?? 'screenshots';
+const LOG = process.env.LOG ?? 'docs/ui-audit-output.txt';
+mkdirSync(SHOTS, { recursive: true });
+
+const SECTIONS = [
+  ['trade', 'Поставки'],
+  ['products', 'Склад'],
+  ['finance', 'Финансы'],
+  ['journal', 'Журнал'],
+  ['automation', 'Автозаказ'],
+  ['analytics', 'Аналитика'],
+  ['staff', 'Персонал'],
+  ['growth', 'Развитие'],
+];
+const touch = { isMobile: true, hasTouch: true };
 const VIEWPORTS = [
-  { name: 'desktop', width: 1440, height: 960 },
-  { name: 'tablet', width: 1024, height: 800 },
-  { name: 'mobile', width: 390, height: 844, isMobile: true, hasTouch: true },
+  { width: 320, height: 700, ...touch },
+  { width: 390, height: 844, ...touch, dark: true },
+  { width: 768, height: 1024, ...touch },
+  { width: 1024, height: 768 },
+  { width: 1280, height: 720 },
+  { width: 1440, height: 900, dark: true },
+  { width: 1920, height: 1080 },
 ];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -20,112 +43,208 @@ const browser = await puppeteer.launch({
   args: ['--no-sandbox', '--disable-dev-shm-usage', '--lang=ru-RU'],
 });
 
-let problems = 0;
-const report = [];
-for (const theme of ['light', 'dark']) {
-  for (const vp of VIEWPORTS) {
-    const page = await browser.newPage();
+/** Все проверки текущего состояния экрана выполняются внутри страницы. */
+function inspect() {
+  const W = innerWidth;
+  const H = innerHeight;
+  const issues = [];
+  const doc = document.documentElement;
+  if (doc.scrollWidth > doc.clientWidth + 1) issues.push(`страница шире экрана на ${doc.scrollWidth - doc.clientWidth}px`);
+  if (doc.scrollHeight > doc.clientHeight + 1) issues.push(`страница выше экрана на ${doc.scrollHeight - doc.clientHeight}px`);
+
+  const vis = (el) => {
+    if (!el) return null;
+    const st = getComputedStyle(el);
+    if (st.display === 'none' || st.visibility === 'hidden') return null;
+    const r = el.getBoundingClientRect();
+    return r.width > 0 && r.height > 0 ? r : null;
+  };
+  const boxes = [];
+  const add = (name, el) => {
+    const r = vis(el);
+    if (r) boxes.push({ name, r });
+  };
+  document.querySelectorAll('.hud .plate').forEach((el, i) => add(`hud:${el.classList[1] ?? i}`, el));
+  add('dock', document.querySelector('.dock'));
+  add('drawer', document.querySelector('.drawer'));
+  add('goal', document.querySelector('.goal-tracker'));
+  add('goal-pill', document.querySelector('.goal-pill'));
+  add('ticker', document.querySelector('.ticker'));
+  for (const b of boxes) {
+    const { r } = b;
+    if (r.left < -1 || r.top < -1 || r.right > W + 1 || r.bottom > H + 1)
+      issues.push(`${b.name} выходит за экран (${Math.round(r.left)},${Math.round(r.top)}–${Math.round(r.right)},${Math.round(r.bottom)})`);
+  }
+  const overlap = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 2 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 2;
+  for (let i = 0; i < boxes.length; i++)
+    for (let j = i + 1; j < boxes.length; j++) {
+      const a = boxes[i];
+      const b = boxes[j];
+      // панель-шторка на телефоне по задумке перекрывает цель и ленту
+      if ((a.name === 'drawer' || b.name === 'drawer') && /goal|ticker/.test(a.name + b.name)) continue;
+      if (overlap(a.r, b.r)) issues.push(`перекрытие: ${a.name} × ${b.name}`);
+    }
+
+  const body = document.querySelector('.drawer-body');
+  if (vis(body) && body.scrollWidth > body.clientWidth + 1) issues.push(`содержимое панели шире панели на ${body.scrollWidth - body.clientWidth}px`);
+  document.querySelectorAll('.dock .dock-label').forEach((el) => {
+    if (vis(el) && el.scrollWidth > el.clientWidth + 1) issues.push(`подпись dock обрезана: «${el.textContent}»`);
+  });
+
+  // Контраст текста (фон — смешение полупрозрачных подложек вплоть до фона игры)
+  const parse = (c) => {
+    const m = c.match(/rgba?\(([^)]+)\)/);
+    if (!m) return null;
+    const p = m[1].split(/[ ,/]+/).filter(Boolean).map(Number);
+    return { r: p[0], g: p[1], b: p[2], a: p[3] ?? 1 };
+  };
+  const lum = ({ r, g, b }) => {
+    const f = (v) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+    return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+  };
+  const gameBg = parse(getComputedStyle(document.querySelector('.game')).backgroundColor);
+  const bgOf = (el) => {
+    const stack = [];
+    for (let e = el; e && !e.classList.contains('game'); e = e.parentElement) {
+      const st = getComputedStyle(e);
+      if (st.backgroundImage !== 'none' && !e.classList.contains('kpi') && !e.classList.contains('select')) return null;
+      const c = parse(st.backgroundColor);
+      if (c && c.a > 0) {
+        stack.push(c);
+        if (c.a >= 1) break;
+      }
+    }
+    let base = gameBg;
+    for (let i = stack.length - 1; i >= 0; i--) {
+      const c = stack[i];
+      base = { r: c.r * c.a + base.r * (1 - c.a), g: c.g * c.a + base.g * (1 - c.a), b: c.b * c.a + base.b * (1 - c.a) };
+    }
+    return base;
+  };
+  const fails = [];
+  const walker = document.createTreeWalker(document.querySelector('.game'), NodeFilter.SHOW_TEXT);
+  const seen = new Set();
+  while (walker.nextNode()) {
+    const t = walker.currentNode;
+    if (!t.textContent.trim()) continue;
+    const el = t.parentElement;
+    if (!el || seen.has(el) || el.closest('.world, svg, .toast, .scene-fx, button:disabled, [disabled], [aria-disabled="true"]')) continue;
+    seen.add(el);
+    const st = getComputedStyle(el);
+    const rect = el.getBoundingClientRect();
+    if (rect.width === 0 || st.visibility === 'hidden' || Number(st.opacity) < 1) continue;
+    if (rect.bottom < 0 || rect.top > H) continue;
+    let faded = false;
+    for (let e = el; e; e = e.parentElement) if (Number(getComputedStyle(e).opacity) < 1) faded = true;
+    if (faded) continue;
+    const fg = parse(st.color);
+    const bg = bgOf(el);
+    if (!fg || !bg) continue;
+    const L1 = lum(fg) * fg.a + lum(bg) * (1 - fg.a);
+    const L2 = lum(bg);
+    const ratio = (Math.max(L1, L2) + 0.05) / (Math.min(L1, L2) + 0.05);
+    const size = parseFloat(st.fontSize);
+    const bold = Number(st.fontWeight) >= 700;
+    const need = size >= 24 || (size >= 18.66 && bold) ? 3 : 4.5;
+    if (ratio < need) fails.push(`контраст ${ratio.toFixed(2)} «${t.textContent.trim().slice(0, 32)}» (${String(el.className).slice(0, 40) || el.tagName})`);
+  }
+  return [...issues, ...[...new Set(fails)].slice(0, 6)];
+}
+
+let total = 0;
+let withIssues = 0;
+const log = [];
+const out = (line) => {
+  console.log(line);
+  log.push(line);
+};
+
+async function openSection(page, id) {
+  await page.evaluate((id) => {
+    const direct = document.querySelector(`.dock [data-tut="dock-${id}"]`);
+    if (direct && direct.offsetParent !== null) return direct.click();
+    document.querySelector('.dock [data-tut="dock-more"]')?.click();
+  }, id);
+  await sleep(120);
+  await page.evaluate((id) => document.querySelector(`.more-sheet [data-tut="dock-${id}"]`)?.click(), id);
+  await sleep(450);
+}
+
+for (const vp of VIEWPORTS) {
+  for (const theme of vp.dark ? ['light', 'dark'] : ['light']) {
+    const size = `${vp.width}x${vp.height}`;
+    const tag = theme === 'dark' ? `${size}-dark` : size;
+    const ctx = await browser.createBrowserContext();
+    const page = await ctx.newPage();
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
     await page.setViewport(vp);
     await page.goto(BASE, { waitUntil: 'networkidle0' });
-    await page.evaluate((theme) => localStorage.setItem('ot-larka-do-seti:ui', JSON.stringify({ theme, collapsed: false })), theme);
+    await page.evaluate((theme) => localStorage.setItem('ot-larka-do-seti:ui', JSON.stringify({ theme })), theme);
     await page.reload({ waitUntil: 'networkidle0' });
-    await page.waitForSelector('.topbar');
-    // Немного игрового времени, чтобы появились продажи и события
+    await page.waitForSelector('.game .dock');
+    await sleep(600);
+
+    const check = async (name, shot) => {
+      const issues = await page.evaluate(inspect);
+      total++;
+      if (issues.length) withIssues++;
+      out(`${issues.length ? '⚠️ ' : '✅ '} ${tag.padEnd(15)} ${name.padEnd(20)} ${issues.length ? issues.length + ' замеч.' : 'без замечаний'}`);
+      for (const i of issues) out(`      ${i}`);
+      if (shot) await page.screenshot({ path: `${SHOTS}/${tag}-${shot}.png` });
+    };
+
+    // 1. Первый запуск: карточка обучения поверх мира
+    await check('обучение', theme === 'light' && (vp.width === 1440 || vp.width === 390) ? 'tutorial' : null);
+    await page.evaluate(() => [...document.querySelectorAll('.tut-card button')].find((b) => /Пропустить/.test(b.textContent))?.click());
+    await sleep(300);
+
+    // 2. Немного жизни: два игровых дня без автоснабжения (появятся продажи, нехватки и уведомления), затем реальное время
+    await page.evaluate(() => window.__game.runSimulation({ days: 2, autoSupply: false }).then(() => window.__game.closeSim()));
     await page.evaluate(() => window.__game.setSpeed(10));
-    await sleep(1500);
+    await sleep(1800);
     await page.evaluate(() => window.__game.setSpeed(0));
-    for (const label of SCREENS) {
-      await page.evaluate((label) => {
-        const all = [...document.querySelectorAll('.sidebar .nav-btn, .mobile-nav button, .sheet .nav-btn')];
-        const first = label.split(' ')[0];
-        let b = all.find((x) => x.offsetParent !== null && (x.textContent.includes(label) || (x.closest('.mobile-nav') && x.textContent.trim() === first)));
-        if (!b) {
-          // раздел спрятан в «Ещё» на телефоне
-          [...document.querySelectorAll('.mobile-nav button')].find((x) => x.textContent.includes('Ещё'))?.click();
-        }
-        b = b ?? [...document.querySelectorAll('.sheet .nav-btn')].find((x) => x.textContent.includes(label));
-        b?.click();
-      }, label);
-      await sleep(80);
-      // если панель «Ещё» осталась открытой — повторить клик по разделу
-      await page.evaluate((label) => [...document.querySelectorAll('.sheet .nav-btn')].find((x) => x.textContent.includes(label))?.click(), label);
-      await sleep(350);
-      const r = await page.evaluate(() => {
-        const doc = document.documentElement;
-        const overflowX = doc.scrollWidth - doc.clientWidth;
-        const parse = (c) => {
-          const m = c.match(/rgba?\(([^)]+)\)/);
-          if (!m) return null;
-          const p = m[1].split(/[ ,/]+/).filter(Boolean).map(Number);
-          return { r: p[0], g: p[1], b: p[2], a: p[3] ?? 1 };
-        };
-        const lum = ({ r, g, b }) => {
-          const f = (v) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
-          return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
-        };
-        const bgOf = (el) => {
-          // смешиваем полупрозрачные фоны предков до непрозрачного
-          const stack = [];
-          for (let e = el; e; e = e.parentElement) {
-            const st = getComputedStyle(e);
-            if (st.backgroundImage !== 'none' && !e.classList.contains('kpi')) return null; // градиент/картинка — пропускаем
-            const c = parse(st.backgroundColor);
-            if (c && c.a > 0) {
-              stack.push(c);
-              if (c.a >= 1) break;
-            }
-          }
-          let base = { r: 255, g: 255, b: 255 };
-          if (document.documentElement.dataset.theme === 'dark') base = { r: 14, g: 15, b: 17 };
-          for (let i = stack.length - 1; i >= 0; i--) {
-            const c = stack[i];
-            base = { r: c.r * c.a + base.r * (1 - c.a), g: c.g * c.a + base.g * (1 - c.a), b: c.b * c.a + base.b * (1 - c.a) };
-          }
-          return base;
-        };
-        const fails = [];
-        const walker = document.createTreeWalker(document.querySelector('.app'), NodeFilter.SHOW_TEXT);
-        const seen = new Set();
-        while (walker.nextNode()) {
-          const t = walker.currentNode;
-          if (!t.textContent.trim()) continue;
-          const el = t.parentElement;
-          if (!el || seen.has(el) || el.closest('.scene, svg, .toast, button:disabled, [disabled], tr[style*="opacity"]')) continue;
-          seen.add(el);
-          const st = getComputedStyle(el);
-          const rect = el.getBoundingClientRect();
-          if (rect.width === 0 || st.visibility === 'hidden' || Number(st.opacity) < 1) continue;
-          const fg = parse(st.color);
-          const bg = bgOf(el);
-          if (!fg || !bg) continue;
-          const L1 = lum(fg) * fg.a + lum(bg) * (1 - fg.a);
-          const L2 = lum(bg);
-          const ratio = (Math.max(L1, L2) + 0.05) / (Math.min(L1, L2) + 0.05);
-          const size = parseFloat(st.fontSize);
-          const bold = Number(st.fontWeight) >= 700;
-          const need = size >= 24 || (size >= 18.66 && bold) ? 3 : 4.5;
-          if (ratio < need) fails.push(`${ratio.toFixed(2)} «${t.textContent.trim().slice(0, 40)}» (${el.className || el.tagName})`);
-        }
-        return { overflowX, fails: [...new Set(fails)].slice(0, 8), failCount: fails.length };
-      });
-      const line = `${theme.padEnd(5)} ${vp.name.padEnd(7)} ${label.padEnd(18)} overflowX=${r.overflowX} contrastFails=${r.failCount}`;
-      report.push(line);
-      if (r.overflowX > 0 || r.failCount > 0) {
-        problems++;
-        console.log('⚠️ ', line);
-        for (const f of r.fails) console.log('     ', f);
-      } else console.log('✅ ', line);
+    await sleep(400);
+    await check('мир', 'world');
+
+    // 3. Центр уведомлений
+    await page.evaluate(() => document.querySelector('[data-tut="bell"]')?.click());
+    await sleep(300);
+    await check('уведомления', vp.width === 1440 || vp.width === 390 ? 'notifications' : null);
+    await page.keyboard.press('Escape');
+    await sleep(200);
+
+    // 4. Все разделы
+    for (const [id, label] of SECTIONS) {
+      await openSection(page, id);
+      const shot = (id === 'trade' && theme === 'light') || (id === 'finance' && (theme === 'dark' || vp.width === 1920)) ? `panel-${id}` : null;
+      await check(label, shot);
     }
+    await page.keyboard.press('Escape');
+    await sleep(250);
+
+    // 5. Лист «Ещё» и меню магазинов
+    if (vp.width <= 899) {
+      await page.evaluate(() => document.querySelector('.dock [data-tut="dock-more"]')?.click());
+      await sleep(300);
+      await check('лист «Ещё»', theme === 'light' && vp.width === 390 ? 'more' : null);
+      await page.keyboard.press('Escape');
+      await sleep(200);
+    }
+    await page.evaluate(() => document.querySelector('.store-switch')?.click());
+    await sleep(250);
+    await check('меню магазина', null);
+    await page.keyboard.press('Escape');
+
     if (errors.length) {
-      problems++;
-      console.log('⛔ ошибки консоли', theme, vp.name, errors.slice(0, 5));
+      withIssues++;
+      out(`⛔  ${tag}: ошибки консоли: ${errors.slice(0, 4).join(' | ')}`);
     }
-    await page.close();
+    await ctx.close();
   }
 }
 await browser.close();
-console.log(`\nИтог: ${report.length} проверок экранов, с замечаниями: ${problems}`);
-process.exit(problems ? 1 : 0);
+out(`\nИтог: ${total} проверок состояний, с замечаниями: ${withIssues}`);
+writeFileSync(LOG, `Визуальный аудит (scripts/ui-audit.mjs), ${new Date().toISOString().slice(0, 10)}\n\n${log.join('\n')}\n`);
+process.exit(withIssues ? 1 : 0);

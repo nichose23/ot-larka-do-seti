@@ -3,7 +3,7 @@
 .notif-card .notif-x, .notif-row .notif-x { width: 28px; height: 28px; flex: none; }
 .notif-list { margin: 6px 0 0; padding-left: 16px; font-size: 12px; color: var(--text-2); }
 .notif-list li { margin: 1px 0; }
-.notif-list-more { list-style: none; margin-left: -16px; color: var(--text-3); }
+.notif-list-more { list-style: none; margin-left: -16px; color: var(--text-2); }
 .notif-head-actions { display: flex; align-items: center; gap: 4px; }
 .notif-empty { display: flex; gap: var(--s2, 8px); align-items: flex-start; padding: 12px 4px; font-size: 13px; color: var(--text-2); }
 .notif-empty .ico { color: var(--pos); flex: none; margin-top: 1px; }

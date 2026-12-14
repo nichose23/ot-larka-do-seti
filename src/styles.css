@@ -50,11 +50,11 @@
   --text: #221f1b;
   --text-2: #554e45;
   --text-3: #6c655b;
-  --accent: #a8520a;
-  --accent-hover: #934608;
+  --accent: #924607;
+  --accent-hover: #7e3c05;
   --accent-ink: #ffffff;
-  --accent-soft: rgba(168, 82, 10, 0.1);
-  --accent-ring: rgba(168, 82, 10, 0.3);
+  --accent-soft: rgba(146, 70, 7, 0.1);
+  --accent-ring: rgba(146, 70, 7, 0.3);
   --pos: #2e6a38;
   --neg: #b3261e;
   --warn: #8a5300;
@@ -323,7 +323,7 @@ a { color: var(--info); }
 .notif-card.success .notif-ico { color: var(--pos); background: var(--pos-soft); }
 .notif-title { font-weight: 650; font-size: 13.5px; }
 .notif-body { font-size: 12.5px; color: var(--text-2); margin-top: 2px; }
-.notif-meta { font-size: 11px; color: var(--text-3); margin-top: 3px; font-family: var(--mono); }
+.notif-meta { font-size: 11px; color: var(--text-2); margin-top: 3px; font-family: var(--mono); }
 .notif-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
 .notif-x { margin-left: auto; }
 
@@ -690,7 +690,7 @@ table.t { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 
   .dock-btn.extra, .dock-sep { display: none; }
   .dock-btn.more { display: flex; }
   .drawer {
-    left: 0; right: 0; width: auto; bottom: calc(var(--dock-h) + env(safe-area-inset-bottom)); top: 56px; border-radius: 16px 16px 0 0;
+    left: 0; right: 0; width: auto; bottom: calc(var(--dock-h) + env(safe-area-inset-bottom)); top: calc(var(--hud-h) + var(--gap-edge) + 4px); border-radius: 16px 16px 0 0;
     border-width: 1px 1px 0; animation: sheetUp 0.26s var(--ease);
   }
   .sheet-grip { display: block; width: 40px; height: 4px; border-radius: 4px; background: var(--border-strong); margin: 6px auto 0; flex: none; }
@@ -713,6 +713,7 @@ table.t { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 
   .store-name { font-size: 13px; }
   .money-cell { padding: 0 8px; }
   .clock-plate .skip-btn { display: none; }
+  .dock-btn { padding: 4px 1px; font-size: 10.5px; }
 }
 .more-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .more-grid .dock-btn { height: 64px; background: var(--surface-2); border: 1px solid var(--border); flex-direction: row; gap: 10px; justify-content: flex-start; padding: 0 12px; font-size: 13px; }
@@ -726,6 +727,7 @@ table.t { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 
 .speed.flat { background: transparent; padding: 0; }
 .dock-label { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .dock-btn .dot-badge.ok { background: var(--pos); }
+[data-theme='dark'] .count-badge, [data-theme='dark'] .dock-btn .num-badge { color: #1b0f0d; }
 .panel-back { display: none; }
 .stores-pop { left: var(--gap-edge); right: auto; width: min(380px, calc(100vw - 24px)); }
 .store-mark.sm { width: 30px; height: 30px; border-radius: var(--r-sm); }
@@ -741,7 +743,7 @@ table.t { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 
   .game.drawer-open .goal-tracker:not(.open) { display: none; }
 }
 @media (max-width: 899px) {
-  .panel-back { display: block; }
+  .panel-back { display: block; top: calc(var(--hud-h) + var(--gap-edge)); }
   .stores-pop { right: var(--gap-edge); width: auto; }
   .drawer-store { max-width: 130px; }
   .more-sheet {

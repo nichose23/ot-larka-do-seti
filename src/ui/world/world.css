@@ -1,0 +1,217 @@
+/* Игровой мир (сцена магазина и карта района). Базовые классы сцены — в src/styles.css (раздел 4). */
+
+.world-root {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #1b2233;
+  contain: layout paint;
+}
+.world-root > .scene-svg {
+  position: absolute;
+  inset: 0;
+}
+.world-root svg text {
+  font-family: var(--font);
+}
+.world-root .w-num,
+.world-root .w-tag {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+.world-root .fx-slip,
+.world-root .fx-bubble,
+.world-root .w-pop .num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Акторы не перехватывают клики: под ними — зоны и полки */
+.world-root .actors,
+.world-root .actor {
+  pointer-events: none;
+}
+.world-root .slot,
+.world-root .zone,
+.world-root .map-marker {
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.world-root .zone:focus-visible .zone-hit,
+.world-root .slot:focus-visible .slot-hit {
+  stroke-dasharray: none;
+}
+
+/* Подсветка из обучения на обёртке полок (data-tut="shelves") */
+.world-root .tut-on > .zone .zone-hit {
+  stroke: #f2b052;
+  fill: rgba(242, 176, 82, 0.1);
+}
+.world-root .tut-on > .zone .zone-label {
+  opacity: 1;
+}
+
+/* Пустые полки: зона поставок с фургоном подсвечена и подписана */
+.world-root .zone.w-attn .zone-hit {
+  stroke: #f2b052;
+  fill: rgba(242, 176, 82, 0.12);
+  animation: w-attn 1.8s ease-in-out infinite;
+}
+.world-root .zone.w-attn .zone-label {
+  opacity: 1;
+}
+@keyframes w-attn {
+  50% {
+    fill: rgba(242, 176, 82, 0.28);
+  }
+}
+
+/* Пауза: фигуры и снег замирают на месте */
+.world-root.paused .actors *,
+.world-root.paused .idle-breathe,
+.world-root.paused .snowflake {
+  animation-play-state: paused;
+}
+
+/* Упаковки на полке: появление и исчезновение при изменении остатка */
+.world-root .w-pack-in {
+  animation: w-pack-in 0.45s var(--ease) both;
+  transform-box: fill-box;
+  transform-origin: center bottom;
+}
+@keyframes w-pack-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.7);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.world-root .w-pack-out {
+  animation: w-pack-out 0.42s ease-in forwards;
+  transform-box: fill-box;
+  transform-origin: center bottom;
+}
+@keyframes w-pack-out {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-12px) scale(0.85);
+  }
+}
+
+/* Карточка полки */
+.world-root .shelf-pop {
+  max-width: calc(100% - 16px);
+}
+.world-root .shelf-pop:focus {
+  outline: none;
+}
+.w-pop .sp-head {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 10px;
+}
+.w-pop .sp-ico {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--r);
+  background: var(--surface-2);
+  display: grid;
+  place-items: center;
+}
+.w-pop .sp-title {
+  min-width: 0;
+}
+.w-pop .sp-name {
+  font-weight: 700;
+  font-size: 14px;
+  line-height: 1.25;
+}
+.w-pop .sp-cat {
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+.w-pop .sp-close {
+  margin-left: auto;
+  align-self: flex-start;
+  padding: 2px 4px;
+}
+.w-pop .kv .num {
+  white-space: normal;
+}
+.w-pop .warn {
+  color: var(--warn);
+}
+.w-pop .sp-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 6px;
+  margin-top: 12px;
+}
+.w-pop .sp-actions .wide {
+  grid-column: 1 / -1;
+}
+.w-pop .sp-actions .btn {
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+/* Подсказка «Полки пустые» */
+.world-root .w-hint {
+  white-space: nowrap;
+}
+.world-root .w-hint .w-hint-text {
+  min-width: 0;
+}
+@media (max-width: 640px) {
+  .world-root .w-hint {
+    white-space: normal;
+    width: max-content;
+    max-width: calc(100% - 16px);
+    line-height: 1.3;
+  }
+}
+
+/* Пузыри: иконка товара не сжимается */
+.world-root .fx-bubble .product-ico,
+.world-root .fx-bubble .ico {
+  flex: none;
+}
+
+/* Карта района */
+.world-root .w-map .marker-plate {
+  transition: stroke 0.15s, stroke-width 0.15s;
+}
+.world-root .w-map .map-marker:hover .marker-plate,
+.world-root .w-map .map-marker:focus-visible .marker-plate {
+  stroke: #f2b052;
+  stroke-width: 3;
+  stroke-dasharray: none;
+}
+.world-root .w-map .w-map-labels {
+  pointer-events: none;
+}
+
+/* Меньше движения: эффекты появляются и исчезают без полёта, снега нет */
+@media (prefers-reduced-motion: reduce) {
+  .world-root .fx-slip,
+  .world-root .fx-bubble,
+  .world-root .w-pack-in,
+  .world-root .zone.w-attn .zone-hit {
+    animation-name: none !important;
+  }
+  .world-root .w-pack-out {
+    display: none;
+  }
+  .world-root .snowflake {
+    display: none;
+  }
+}

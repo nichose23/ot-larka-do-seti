@@ -117,14 +117,16 @@ export function CashierSpots({ store, layout, count }: { store: Store; layout: L
   return <StaffZones store={store} layout={layout} roles={['cashier']} />;
 }
 
-/** Доска «Персонал» на стене: карточка на роль, пустая — вакансия. */
+/** Доска «Персонал» на стене: карточка на роль (4 роли в ряд), пустая — вакансия. Ширина доски прежняя. */
 export function StaffBoard({ store, x, y, w }: { store: Store; x: number; y: number; w: number }) {
   const roles: { role: StaffRole; name: string }[] = [
     { role: 'cashier', name: 'Кассир' },
-    { role: 'consultant', name: 'Консульт.' },
+    { role: 'consultant', name: 'Конс.' },
     { role: 'stockkeeper', name: 'Склад' },
+    { role: 'buyer', name: 'Закуп.' },
   ];
-  const cw = (w - 16) / 3;
+  const cw = (w - 12) / roles.length;
+  const fs = Math.min(9.5, cw * 0.24);
   return (
     <Zone label="Персонал" hint="нанять сотрудников" rect={{ x: x - 4, y: y - 4, w: w + 8, h: 88 }} onActivate={() => ui.go('staff')}>
       <rect x={x} y={y} width={w} height={80} rx={4} fill="#c9a77a" stroke="#7a5a3a" strokeWidth={3} />
@@ -133,25 +135,26 @@ export function StaffBoard({ store, x, y, w }: { store: Store; x: number; y: num
       </text>
       {roles.map(({ role, name }, i) => {
         const n = store.staff[role] ?? 0;
-        const cx = x + 8 + cw * i + cw / 2;
+        const cx = x + 6 + cw * i + cw / 2;
         return (
           <g key={role}>
+            <title>{`${ROLE_HINT[role]}: ${n > 0 ? n : 'вакансия'}`}</title>
             <rect
-              x={cx - cw / 2 + 3}
+              x={cx - cw / 2 + 1.5}
               y={y + 24}
-              width={cw - 6}
+              width={cw - 3}
               height={48}
               fill={n > 0 ? '#fbf7ec' : 'none'}
               stroke={n > 0 ? '#cbbfa6' : '#7a5a3a'}
               strokeDasharray={n > 0 ? undefined : '4 3'}
               strokeWidth={1.2}
             />
-            <circle cx={cx} cy={y + 38} r={7} fill={n > 0 ? '#8a6a4a' : 'none'} stroke={n > 0 ? 'none' : '#7a5a3a'} strokeDasharray="3 2" />
-            <text x={cx} y={y + 58} textAnchor="middle" fontSize={9.5} fontWeight={700} fill="#4a3424">
+            <circle cx={cx} cy={y + 37} r={6} fill={n > 0 ? (role === 'buyer' ? '#3f5f86' : '#8a6a4a') : 'none'} stroke={n > 0 ? 'none' : '#7a5a3a'} strokeDasharray="3 2" />
+            <text x={cx} y={y + 57} textAnchor="middle" fontSize={fs} fontWeight={700} fill="#4a3424">
               {name}
             </text>
-            <text className="w-num" x={cx} y={y + 68} textAnchor="middle" fontSize={8.5} fill="#6b5240">
-              {n > 0 ? `× ${n}` : 'вакансия'}
+            <text className="w-num" x={cx} y={y + 67} textAnchor="middle" fontSize={fs * 0.92} fill="#6b5240">
+              {n > 0 ? `× ${n}` : 'вакан.'}
             </text>
           </g>
         );

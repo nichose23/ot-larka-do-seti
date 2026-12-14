@@ -202,6 +202,15 @@ export function StaffFigure({ role, i, at, flip }: { role: 'owner' | 'cashier' |
     <g transform={`translate(${at.x} ${at.y}) scale(${flip ? -1 : 1} 1)`}>
       <g className="idle-breathe">
         <PersonBody look={look} apron={apron} cap={cap} />
+        {role === 'buyer' && (
+          <g>
+            {/* планшет с заказом у закупщика */}
+            <rect x={5} y={-72} width={13} height={17} rx={1.5} fill="#8a6a4a" />
+            <rect x={6.5} y={-69} width={10} height={12.5} fill="#fbf7ec" />
+            <rect x={9} y={-74} width={5} height={3} rx={1} fill="#59616a" />
+            <path d="M8 -66h7 M8 -63h7 M8 -60h5" stroke="#9c9384" strokeWidth={0.9} />
+          </g>
+        )}
       </g>
     </g>
   );

@@ -1,7 +1,9 @@
 // Этап 3: супермаркет сети — две кассы, четыре стеллажа, склад, погрузка и парковка.
+// Фасадная полоса (стекло-металл / камень / дерево-ламели), форма вывески и цвета зала — из профиля точки.
 import { ui } from '../uiStore';
 import { BoxStack, StaffFigure, Zone } from './parts';
 import { Shelves } from './Shelves';
+import { lookId, storeLook, type StoreLook } from './storeLooks';
 import { boxesFor, DeliveryZone, StaffBoard, StaffZones, type BuildingProps } from './zones';
 
 function Car({ x, color }: { x: number; color: string }) {
@@ -25,6 +27,9 @@ export function Supermarket({ s, store, layout, lights, attn }: BuildingProps) {
   const levels = [712, 626, 540];
   const name = store.name.length > 34 ? `${store.name.slice(0, 33)}…` : store.name;
   const cashiers = Math.min(2, store.staff.cashier ?? 0);
+  const L = storeLook(store);
+  const { p } = L;
+  const pier = L.superFacade === 'glass' ? p.trim : `url(#${lookId(L, 'sfac')})`;
   return (
     <g>
       {/* парковка слева */}
@@ -50,41 +55,37 @@ export function Supermarket({ s, store, layout, lights, attn }: BuildingProps) {
           <rect x={x + 10} y={302} width={70} height={4} fill="#6f767b" />
         </g>
       ))}
-      <rect x={128} y={316} width={1304} height={22} fill="#5d666e" />
+      <rect x={128} y={316} width={1304} height={22} fill={L.superFacade === 'wood' ? p.trim : '#5d666e'} />
+      <rect x={128} y={316} width={1304} height={3} fill="#fff" opacity={0.12} />
       <Zone label="Магазин" hint={store.name} rect={{ x: 136, y: 338, w: 1288, h: 88 }} onActivate={() => ui.go('home')}>
-        <rect x={136} y={338} width={1288} height={88} fill="#2e4553" />
-        <rect x={136} y={420} width={1288} height={6} fill="#e0b347" />
-        <rect x={470} y={352} width={60} height={60} rx={12} fill="#e0b347" />
-        <g transform="translate(482 364)" fill="none" stroke="#2e4553" strokeWidth={3.4} strokeLinecap="round" strokeLinejoin="round">
-          <path d="M0 4h7l5 22h20l5 -16h-28" />
-          <circle cx={15} cy={32} r={2.6} fill="#2e4553" />
-          <circle cx={29} cy={32} r={2.6} fill="#2e4553" />
-        </g>
-        <text x={552} y={396} fontSize={36} fontWeight={800} fill="#f0c35a" letterSpacing="0.02em">
-          {name}
-        </text>
-        {lights > 0.1 && <rect x={136} y={338} width={1288} height={88} fill="#ffe2a0" opacity={0.1 * lights} className="lamp-glow" />}
+        <SuperFacadeBand L={L} />
+        <SuperSign L={L} name={name} lights={lights} />
       </Zone>
 
       {/* разрез */}
-      <rect x={128} y={426} width={1304} height={10} fill="#9c958a" />
-      <rect x={150} y={436} width={1260} height={276} fill="#f1ece1" />
-      <rect x={150} y={620} width={1260} height={92} fill="#e4ddcf" />
-      <rect x={150} y={436} width={1260} height={8} fill="#dcd5c7" />
+      <rect x={128} y={426} width={1304} height={10} fill={L.superFacade === 'glass' ? '#9c958a' : p.facadeDark} />
+      <rect x={150} y={436} width={1260} height={276} fill={p.wall} />
+      <rect x={150} y={620} width={1260} height={92} fill={p.wallLow} />
+      <g stroke={p.wallLine} strokeWidth={1} opacity={0.8}>
+        {Array.from({ length: 21 }, (_, i) => (
+          <line key={i} x1={150 + i * 60} y1={620} x2={150 + i * 60} y2={712} />
+        ))}
+      </g>
+      <rect x={150} y={436} width={1260} height={8} fill={p.ceiling} />
       {[300, 520, 740, 960, 1150, 1320].map((x) => (
         <rect key={x} x={x} y={444} width={96} height={5} rx={2} fill="#fff6dc" />
       ))}
-      <rect x={136} y={436} width={14} height={284} fill="#cfc8b9" />
-      <rect x={1410} y={436} width={14} height={284} fill="#cfc8b9" />
-      <rect x={150} y={712} width={1260} height={10} fill="#cfc6b5" />
+      <rect x={136} y={436} width={14} height={284} fill={pier} />
+      <rect x={1410} y={436} width={14} height={284} fill={pier} />
+      <rect x={150} y={712} width={1260} height={10} fill={p.floor} />
 
       {/* вход */}
       <Zone label="Вход" hint="панель магазина" rect={{ x: 150, y: 540, w: 96, h: 196 }} onActivate={() => ui.go('home')}>
-        <rect x={158} y={566} width={80} height={146} fill="#5d666e" />
-        <rect x={163} y={571} width={34} height={141} fill="#cfe0e6" opacity={0.6} />
-        <rect x={199} y={571} width={34} height={141} fill="#cfe0e6" opacity={0.6} />
-        <rect x={166} y={546} width={64} height={16} rx={3} fill="#2e4553" />
-        <text x={198} y={558} textAnchor="middle" fontSize={10.5} fontWeight={700} fill="#f0c35a">
+        <rect x={158} y={566} width={80} height={146} fill={p.trim} />
+        <rect x={163} y={571} width={34} height={141} fill={p.glass} opacity={0.6} />
+        <rect x={199} y={571} width={34} height={141} fill={p.glass} opacity={0.6} />
+        <rect x={166} y={546} width={64} height={16} rx={L.sign === 'pill' ? 8 : 3} fill={p.signBg} />
+        <text x={198} y={558} textAnchor="middle" fontSize={10.5} fontWeight={700} fill={p.signText}>
           ВХОД
         </text>
         <rect x={150} y={720} width={100} height={12} fill="#c4baa8" />
@@ -117,13 +118,13 @@ export function Supermarket({ s, store, layout, lights, attn }: BuildingProps) {
               path={`M${x0 - 4} 636 H${x0 + 112} V722 H${x0 - 4} Z M${x0} 598 H${x0 + 46} V636 H${x0} Z M${x0 + 8} 560 H${x0 + 34} V598 H${x0 + 8} Z`}
               onActivate={() => ui.openTrade({ tab: 'sell' })}
             >
-              <rect x={x0 + 18} y={562} width={6} height={74} fill="#5d666e" />
-              <rect x={x0 + 8} y={560} width={26} height={22} rx={4} fill={staffed ? '#e0b347' : '#9aa0a5'} />
-              <text x={x0 + 21} y={576} textAnchor="middle" fontSize={14} fontWeight={800} fill="#2e4553" className="w-num">
+              <rect x={x0 + 18} y={562} width={6} height={74} fill={p.trim} />
+              <rect x={x0 + 8} y={560} width={26} height={22} rx={4} fill={staffed ? p.signBg : '#9aa0a5'} />
+              <text x={x0 + 21} y={576} textAnchor="middle" fontSize={14} fontWeight={800} fill={staffed ? p.signText : '#2e4553'} className="w-num">
                 {ci + 1}
               </text>
-              <rect x={x0} y={644} width={108} height={76} fill="#5f6b73" />
-              <rect x={x0 - 4} y={636} width={116} height={10} rx={2} fill="#c9c3b6" />
+              <rect x={x0} y={644} width={108} height={76} fill={p.counter} />
+              <rect x={x0 - 4} y={636} width={116} height={10} rx={2} fill={p.counterTop} />
               <rect x={x0 + 46} y={638} width={60} height={5} fill="#2f3540" />
               <rect x={x0 + 4} y={606} width={40} height={30} rx={3} fill="#3e444d" />
               <rect x={x0 + 8} y={610} width={26} height={9} fill="#9fd0a8" />
@@ -134,14 +135,14 @@ export function Supermarket({ s, store, layout, lights, attn }: BuildingProps) {
       })}
 
       {/* склад */}
-      <rect x={1216} y={436} width={12} height={116} fill="#cfc8b9" />
+      <rect x={1216} y={436} width={12} height={116} fill={p.ceiling} />
       <Zone label="Склад" hint={boxes ? 'остатки товаров' : 'пусто'} rect={{ x: 1228, y: 452, w: 182, h: 268 }} onActivate={() => ui.go('products')}>
-        <rect x={1228} y={436} width={182} height={276} fill="#ddd6c7" />
+        <rect x={1228} y={436} width={182} height={276} fill={p.ceiling} />
         <rect x={1228} y={436} width={182} height={276} fill="#000" opacity={0.05} />
-        <rect x={1236} y={478} width={5} height={234} fill="#c8553d" />
-        <rect x={1398} y={478} width={5} height={234} fill="#c8553d" />
+        <rect x={1236} y={478} width={5} height={234} fill={p.awning[0]} />
+        <rect x={1398} y={478} width={5} height={234} fill={p.awning[0]} />
         {levels.map((y) => (
-          <rect key={y} x={1234} y={y} width={171} height={6} fill="#2f6a8f" />
+          <rect key={y} x={1234} y={y} width={171} height={6} fill={p.rackHead} />
         ))}
         {levels.map((y, li) => {
           const n = Math.max(0, Math.min(5, boxes - li * 5));
@@ -152,12 +153,129 @@ export function Supermarket({ s, store, layout, lights, attn }: BuildingProps) {
         </text>
       </Zone>
       <StaffZones store={store} layout={layout} roles={['stockkeeper']} />
+      {(store.staff.buyer ?? 0) > 0 && <StaffZones store={store} layout={layout} roles={['buyer']} />}
 
       {/* погрузочная рампа */}
       <rect x={1424} y={650} width={8} height={70} fill="#5d666e" />
       <rect x={1424} y={696} width={52} height={24} fill="#9c958a" />
-      <rect x={1424} y={696} width={52} height={4} fill="#e0b347" />
+      <rect x={1424} y={696} width={52} height={4} fill={p.accent} />
       <DeliveryZone layout={layout} attn={attn} />
+    </g>
+  );
+}
+
+/** Фасадная полоса 136..1424 × 338..426 — материал варианта (id паттернов уникальны для варианта). */
+function SuperFacadeBand({ L }: { L: StoreLook }) {
+  const { p } = L;
+  const id = lookId(L, 'sfac');
+  if (L.superFacade === 'stone')
+    return (
+      <g>
+        <defs>
+          <pattern id={id} x={136} y={338} width={96} height={44} patternUnits="userSpaceOnUse">
+            <rect width={96} height={44} fill={p.facade} />
+            <rect x={0} y={0} width={48} height={22} fill="#fff" opacity={0.05} />
+            <rect x={48} y={22} width={48} height={22} fill="#000" opacity={0.04} />
+            <path d="M0 0.75h96 M0 22.5h96 M0.75 0v22 M48.5 22v22" stroke={p.facadeDark} strokeWidth={1.5} />
+          </pattern>
+        </defs>
+        <rect x={136} y={338} width={1288} height={88} fill={`url(#${id})`} />
+        <rect x={136} y={420} width={1288} height={6} fill={p.facadeDark} />
+      </g>
+    );
+  if (L.superFacade === 'wood')
+    return (
+      <g>
+        <defs>
+          <pattern id={id} x={136} y={338} width={14} height={88} patternUnits="userSpaceOnUse">
+            <rect width={14} height={88} fill={p.trim} />
+            <rect x={2} width={9} height={88} fill={p.wood} />
+            <rect x={2} width={2} height={88} fill="#fff" opacity={0.12} />
+          </pattern>
+        </defs>
+        <rect x={136} y={338} width={1288} height={88} fill={`url(#${id})`} />
+        <rect x={136} y={418} width={1288} height={8} fill={p.trim} />
+      </g>
+    );
+  return (
+    <g>
+      <defs>
+        <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#4d6a7c" />
+          <stop offset="1" stopColor="#2b3d4a" />
+        </linearGradient>
+      </defs>
+      <rect x={136} y={338} width={1288} height={88} fill={`url(#${id})`} />
+      <g fill="#fff" opacity={0.07}>
+        {[180, 520, 880, 1220].map((x) => (
+          <path key={x} d={`M${x} 338 h60 l-40 88 h-60 z`} />
+        ))}
+      </g>
+      <g fill={p.trim}>
+        {Array.from({ length: 21 }, (_, i) => (
+          <rect key={i} x={136 + i * 64} y={338} width={3} height={88} />
+        ))}
+        <rect x={136} y={380} width={1288} height={2} opacity={0.7} />
+      </g>
+      <rect x={136} y={420} width={1288} height={6} fill={p.accent} />
+    </g>
+  );
+}
+
+function CartLogo({ bg, fg }: { bg: string; fg: string }) {
+  return (
+    <g>
+      <rect x={470} y={352} width={60} height={60} rx={12} fill={bg} />
+      <g transform="translate(482 364)" fill="none" stroke={fg} strokeWidth={3.4} strokeLinecap="round" strokeLinejoin="round">
+        <path d="M0 4h7l5 22h20l5 -16h-28" />
+        <circle cx={15} cy={32} r={2.6} fill={fg} />
+        <circle cx={29} cy={32} r={2.6} fill={fg} />
+      </g>
+    </g>
+  );
+}
+
+/** Вывеска: короб, скруглённая плашка или объёмные буквы на рейке; логотип и название на прежних местах. */
+function SuperSign({ L, name, lights }: { L: StoreLook; name: string; lights: number }) {
+  const { p } = L;
+  const glow = lights > 0.1;
+  if (L.sign === 'letters')
+    return (
+      <g>
+        <rect x={540} y={404} width={760} height={6} rx={2} fill={p.trim} />
+        {[600, 900, 1200].map((x) => (
+          <rect key={x} x={x - 3} y={410} width={6} height={10} fill={p.trim} />
+        ))}
+        <rect x={466} y={348} width={68} height={68} rx={14} fill={p.signText} opacity={0.9} />
+        <CartLogo bg={p.signBg} fg={p.signText} />
+        <text
+          x={552}
+          y={396}
+          fontSize={38}
+          fontWeight={800}
+          fill={p.signBg}
+          stroke={p.signText}
+          strokeWidth={4}
+          strokeLinejoin="round"
+          paintOrder="stroke"
+          letterSpacing="0.03em"
+        >
+          {name}
+        </text>
+        {glow && <rect x={136} y={338} width={1288} height={88} fill="#ffe2a0" opacity={0.1 * lights} className="lamp-glow" />}
+      </g>
+    );
+  const pill = L.sign === 'pill';
+  const rx = pill ? 34 : 3;
+  return (
+    <g>
+      <rect x={448} y={346} width={956} height={72} rx={rx} fill={p.signBg} stroke={p.signStroke} strokeWidth={pill ? 2 : 3} />
+      {pill && <rect x={455} y={353} width={942} height={58} rx={28} fill="none" stroke={p.signStroke} strokeWidth={1} opacity={0.45} />}
+      <CartLogo bg={p.accent} fg={p.signBg} />
+      <text x={552} y={396} fontSize={36} fontWeight={800} fill={p.signText} letterSpacing="0.02em">
+        {name}
+      </text>
+      {glow && <rect x={136} y={338} width={1288} height={88} fill="#ffe2a0" opacity={0.1 * lights} className="lamp-glow" />}
     </g>
   );
 }

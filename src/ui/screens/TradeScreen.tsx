@@ -17,7 +17,7 @@ import {
 } from '../../engine/game';
 import { fmtMoney } from '../../engine/util';
 import { game, newRequestId, useGame } from '../../state/gameStore';
-import { Card, Money } from '../components/common';
+import { Card, Money, PageHeader } from '../components/common';
 import { ui, useUi } from '../uiStore';
 
 export function TradeScreen() {
@@ -28,18 +28,19 @@ export function TradeScreen() {
   }, [tradePreset?.token]);
   return (
     <div className="col gap-lg">
-      <div className="page-head">
-        <div>
-          <h1>🚚 Закупки и касса</h1>
-          <p>Закупка увеличивает остатки и уменьшает деньги магазина. Продажа уменьшает остатки и увеличивает деньги. Обе операции сразу попадают в журнал.</p>
-        </div>
-      </div>
+      <PageHeader
+        icon="truck"
+        kicker="Торговля"
+        title="Закупки и касса"
+      >
+        Закупка увеличивает остатки и уменьшает деньги магазина. Продажа уменьшает остатки и увеличивает деньги. Обе операции сразу попадают в журнал.
+      </PageHeader>
       <div className="tabs">
         <button className={tab === 'buy' ? 'on' : ''} onClick={() => setTab('buy')}>
-          🚚 Поставка от поставщика
+          Поставка от поставщика
         </button>
         <button className={tab === 'sell' ? 'on' : ''} onClick={() => setTab('sell')}>
-          🧾 Касса: ручная продажа
+          Касса: ручная продажа
         </button>
       </div>
       {tab === 'buy' ? <PurchasePanel presetProduct={tradePreset?.productId} presetToken={tradePreset?.token} /> : <SalePanel />}

@@ -6,7 +6,7 @@ import { ADAPT_MAX, ADAPT_MAX_STEP, ADAPT_MIN, ADAPT_RATE, ADAPT_WINDOW, demandS
 import { computeMetrics, dailySeries, firstIndexOfDay } from '../../engine/finance';
 import { fmtNum, pct } from '../../engine/util';
 import type { CategoryId, StoreDayCounters } from '../../engine/types';
-import { BarChart, Card, Money, Pager, Seg, SortTh, shortMoneyAxis, useDebounced, usePaged, type SortState } from '../components/common';
+import { BarChart, Card, Money, Pager, Seg, SortTh, shortMoneyAxis, useDebounced, usePaged, type SortState, PageHeader } from '../components/common';
 
 type Tab = 'demand' | 'compare' | 'sales';
 type DemandSortKey = 'name' | 'category' | 'units' | 'availDays' | 'rate' | 'avg' | 'ratio' | 'mult' | 'target' | 'impact';
@@ -19,12 +19,13 @@ export function AnalyticsScreen() {
   const [tab, setTab] = useState<Tab>('demand');
   return (
     <div className="col gap-lg">
-      <div className="page-head">
-        <div>
-          <h1>📈 Аналитика и адаптивный спрос</h1>
-          <p>Как меняется спрос на товары, сравнение точек и структура продаж</p>
-        </div>
-      </div>
+      <PageHeader
+        icon="chart"
+        kicker="Управление"
+        title="Аналитика и адаптивный спрос"
+      >
+        Как меняется спрос на товары, сравнение точек и структура продаж
+      </PageHeader>
       <div className="tabs">
         <button className={tab === 'demand' ? 'on' : ''} onClick={() => setTab('demand')}>
           Адаптивный спрос
@@ -341,7 +342,7 @@ function CompareTab() {
             </thead>
             <tbody>
               {data.rows.map(({ st, m, buyers, lost }) => (
-                <tr key={st.id} style={data.best === st.id ? { background: 'rgba(255,200,0,0.08)' } : undefined}>
+                <tr key={st.id} className={data.best === st.id ? 'hl' : undefined}>
                   <td>
                     <div className="cell-main">{data.best === st.id ? '🏆 ' : ''}{st.name}</div>
                     <div className="cell-sub">{st.district}</div>
@@ -382,8 +383,8 @@ function CompareTab() {
         <BarChart
           labels={data.rows.map((r) => r.st.name)}
           series={[
-            { name: 'Выручка', color: '#4da3ff', values: data.rows.map((r) => r.m.revenue) },
-            { name: 'Чистая прибыль', color: '#3ddc97', values: data.rows.map((r) => r.m.net) },
+            { name: 'Выручка', color: 'var(--chart-1)', values: data.rows.map((r) => r.m.revenue) },
+            { name: 'Чистая прибыль', color: 'var(--chart-2)', values: data.rows.map((r) => r.m.net) },
           ]}
           format={shortMoneyAxis}
         />
@@ -442,9 +443,9 @@ function SalesTab() {
         <BarChart
           labels={series.map((p) => `Д${p.day}`)}
           series={[
-            { name: 'Выручка', color: '#4da3ff', values: series.map((p) => p.revenue) },
-            { name: 'Валовая', color: '#f5c542', values: series.map((p) => p.gross) },
-            { name: 'Чистая', color: '#3ddc97', values: series.map((p) => p.net) },
+            { name: 'Выручка', color: 'var(--chart-1)', values: series.map((p) => p.revenue) },
+            { name: 'Валовая', color: 'var(--chart-3)', values: series.map((p) => p.gross) },
+            { name: 'Чистая', color: 'var(--chart-2)', values: series.map((p) => p.net) },
           ]}
           format={shortMoneyAxis}
         />

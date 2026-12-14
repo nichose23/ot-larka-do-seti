@@ -1,43 +1,43 @@
 start {
   day: 1,
-  time: '8:08',
+  time: '8:07',
   stage: 1,
-  stores: [ 'S1 kiosk cash=17015 assort=9 staff=0/0/0' ],
+  stores: [ 'S1 kiosk cash=16930 assort=9 staff=0/0/0' ],
   personal: 5000,
-  ops: 3,
+  ops: 2,
   rules: 0,
   autoLog: 0
 }
 📸 01-home-kiosk
-  касса 19826 → забираем 14000
+  касса 19971 → забираем 14000
 after withdraw {
   day: 1,
-  time: '10:46',
+  time: '10:43',
   stage: 1,
-  stores: [ 'S1 kiosk cash=5826 assort=9 staff=0/0/0' ],
+  stores: [ 'S1 kiosk cash=5971 assort=9 staff=0/0/0' ],
   personal: 19000,
-  ops: 26,
+  ops: 21,
   rules: 0,
   autoLog: 0
 }
 📸 02-purchase-shortfall
 after partial {
   day: 1,
-  time: '10:46',
+  time: '10:43',
   stage: 1,
-  stores: [ 'S1 kiosk cash=58 assort=11 staff=0/0/0' ],
+  stores: [ 'S1 kiosk cash=75 assort=11 staff=0/0/0' ],
   personal: 19000,
-  ops: 28,
+  ops: 23,
   rules: 0,
   autoLog: 0
 }
 after rules {
   day: 1,
-  time: '20:56',
+  time: '20:53',
   stage: 1,
-  stores: [ 'S1 kiosk cash=14299 assort=11 staff=0/0/0' ],
+  stores: [ 'S1 kiosk cash=14261 assort=11 staff=0/0/0' ],
   personal: 19000,
-  ops: 137,
+  ops: 135,
   rules: 2,
   autoLog: 2
 }
@@ -50,11 +50,11 @@ after sim1 {
   day: 15,
   time: '8:00',
   stage: 1,
-  stores: [ 'S1 kiosk cash=106315 assort=11 staff=0/0/0' ],
+  stores: [ 'S1 kiosk cash=109867 assort=11 staff=0/0/0' ],
   personal: 19000,
-  ops: 2616,
+  ops: 2618,
   rules: 2,
-  autoLog: 20
+  autoLog: 19
 }
 📸 08-growth-stage1
 📸 09-products
@@ -62,11 +62,11 @@ after upgrade {
   day: 15,
   time: '8:00',
   stage: 2,
-  stores: [ 'S1 shop cash=71315 assort=30 staff=1/1/1' ],
+  stores: [ 'S1 shop cash=74867 assort=30 staff=1/1/1' ],
   personal: 19000,
-  ops: 2617,
+  ops: 2619,
   rules: 2,
-  autoLog: 20
+  autoLog: 19
 }
   день 22 готово к сети: true
 📸 10-open-store
@@ -75,13 +75,13 @@ after store 2 {
   time: '8:00',
   stage: 3,
   stores: [
-    'S1 shop cash=59492 assort=30 staff=1/1/1',
+    'S1 shop cash=59578 assort=30 staff=1/1/1',
     'S2 chain cash=20000 assort=37 staff=1/0/0'
   ],
   personal: 19000,
-  ops: 5848,
+  ops: 5828,
   rules: 2,
-  autoLog: 29
+  autoLog: 28
 }
   (нет кнопки) ✅ Открыть магазин
 network {
@@ -89,11 +89,11 @@ network {
   time: '8:00',
   stage: 3,
   stores: [
-    'S1 shop cash=454838 assort=30 staff=1/1/1',
-    'S2 chain cash=308451 assort=37 staff=1/0/0'
+    'S1 shop cash=460046 assort=30 staff=1/1/1',
+    'S2 chain cash=300508 assort=37 staff=1/0/0'
   ],
   personal: 19000,
-  ops: 18352,
+  ops: 18169,
   rules: 2,
   autoLog: 46
 }
@@ -105,17 +105,19 @@ network {
 📸 16-growth-network
 final {
   day: 36,
-  time: '10:18',
+  time: '10:16',
   stage: 3,
   stores: [
-    'S1 shop cash=465149 assort=30 staff=1/1/1',
-    'S2 chain cash=321311 assort=37 staff=1/0/0'
+    'S1 shop cash=470648 assort=30 staff=1/1/1',
+    'S2 chain cash=310573 assort=37 staff=1/0/0'
   ],
   personal: 19000,
-  ops: 18464,
+  ops: 18263,
   rules: 2,
   autoLog: 46
 }
+📸 19-dark-home
+📸 20-dark-finance
 📸 17-mobile-home
 📸 18-mobile-finance
-EXIT=0
+📸 21-mobile-more

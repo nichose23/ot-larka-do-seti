@@ -6,7 +6,7 @@ import { openStoreCost, stageGoal, type Requirement } from '../../engine/progres
 import type { StaffRole, StageId } from '../../engine/types';
 import { fmtDate, fmtMoney, fmtNum } from '../../engine/util';
 import { game, newRequestId, useGame } from '../../state/gameStore';
-import { Card, Modal, Money, Progress, moneyInputToKopecks } from '../components/common';
+import { Card, Modal, Money, Progress, moneyInputToKopecks, PageHeader } from '../components/common';
 import { ui, useUi } from '../uiStore';
 
 const STAGE_INFO: Record<StageId, { emoji: string; text: string }> = {
@@ -45,12 +45,13 @@ export function GrowthScreen() {
 
   return (
     <div className="col gap-lg">
-      <div className="page-head">
-        <div>
-          <h1>🚀 Развитие бизнеса</h1>
-          <p>Путь от ларька до торговой сети. Каждый этап открывает новые товары, поставщиков и инструменты управления. Расширение — это капитальные вложения: они уменьшают деньги магазина, но не входят в операционные расходы.</p>
-        </div>
-      </div>
+      <PageHeader
+        icon="rocket"
+        kicker="Управление"
+        title="Развитие бизнеса"
+      >
+        Путь от ларька до торговой сети. Каждый этап открывает новые товары, поставщиков и инструменты управления. Расширение — это капитальные вложения: они уменьшают деньги магазина, но не входят в операционные расходы.
+      </PageHeader>
 
       <div className="stages">
         {([1, 2, 3] as StageId[]).map((id) => {

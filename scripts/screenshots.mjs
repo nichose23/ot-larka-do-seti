@@ -102,7 +102,7 @@ async function state() {
   });
 }
 async function simulate(days) {
-  await click('⏩ Симуляция дней');
+  await click('Симуляция дней');
   await click(`${days} дн.`, '.modal .seg button');
   await click('▶ Запустить', '.modal button');
   await page.waitForFunction(() => document.body.textContent.includes('Прогнано дней'), { timeout: 180000 });
@@ -189,7 +189,7 @@ console.log('after rules', await state());
 await shot('03-automation', true);
 
 // 5. Массовая симуляция
-await click('⏩ Симуляция дней');
+await click('Симуляция дней');
 await click('14 дн.', '.modal .seg button');
 await shot('04-simulation-setup');
 await click('▶ Запустить', '.modal button');
@@ -270,7 +270,7 @@ await nav('Финансы');
 await tryClick('Неделя');
 await shot('12-finance', true);
 await nav('Журнал операций');
-await click('✅ Сверка с журналом', '.tabs button');
+await click('Сверка с журналом', '.tabs button');
 await shot('13-reconcile');
 await nav('Аналитика и спрос');
 await shot('14-analytics-demand', true);
@@ -280,7 +280,26 @@ await nav('Развитие');
 await shot('16-growth-network', true);
 console.log('final', await state());
 
-// 9. Мобильная версия (сохранение подхватывается из IndexedDB)
+// 9. Тёмная тема (выбирается кнопкой в боковой панели: как в системе → светлая → тёмная)
+async function setTheme(p, theme) {
+  await p.evaluate((theme) => {
+    localStorage.setItem('ot-larka-do-seti:ui', JSON.stringify({ theme, collapsed: false }));
+    document.documentElement.dataset.theme = theme;
+  }, theme);
+  await sleep(300);
+}
+await setTheme(page, 'dark');
+await nav('Магазин');
+await speed('Скорость ×2');
+await sleep(5000);
+await shot('19-dark-home');
+await speed('Пауза');
+await nav('Финансы');
+await shot('20-dark-finance');
+await setTheme(page, 'light');
+await nav('Магазин');
+
+// 10. Мобильная версия (сохранение подхватывается из IndexedDB)
 await sleep(2500);
 const m = await browser.newPage();
 await m.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
@@ -293,4 +312,8 @@ await m.evaluate(() => [...document.querySelectorAll('.mobile-nav button')].find
 await sleep(600);
 await m.screenshot({ path: `${OUT}/18-mobile-finance.png` });
 console.log('📸 18-mobile-finance');
+await m.evaluate(() => [...document.querySelectorAll('.mobile-nav button')].find((b) => b.textContent.includes('Ещё'))?.click());
+await sleep(500);
+await m.screenshot({ path: `${OUT}/21-mobile-more.png` });
+console.log('📸 21-mobile-more');
 await browser.close();

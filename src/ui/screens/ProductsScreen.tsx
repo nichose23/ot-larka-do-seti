@@ -17,7 +17,7 @@ import {
 import type { CategoryId, GameState, Kopecks } from '../../engine/types';
 import { fmtMoney, fmtNum } from '../../engine/util';
 import { game, useGame } from '../../state/gameStore';
-import { Card, Kpi, Seg, SortTh, moneyInputToKopecks, useDebounced, type SortState } from '../components/common';
+import { Card, Kpi, Seg, SortTh, moneyInputToKopecks, useDebounced, type SortState, PageHeader } from '../components/common';
 import { ui, useUi } from '../uiStore';
 
 type Scope = 'store' | 'network';
@@ -174,23 +174,23 @@ export function ProductsScreen() {
 
   return (
     <div className="col gap-lg">
-      <div className="page-head">
-        <div>
-          <h1>📦 Товары и цены</h1>
-          <p>
-            Розничные цены общие для всей сети. Остатки, себестоимость и витрина — у каждого магазина свои. Наценка считается к самой выгодной закупочной цене у доступных поставщиков. Множитель спроса меняется
-            адаптивной моделью (см. «Аналитика и спрос»).
-          </p>
-        </div>
-        <Seg<Scope>
-          value={scope}
-          onChange={setScope}
-          options={[
-            { value: 'store', label: `🏪 ${store.name}` },
-            { value: 'network', label: `🌐 Вся сеть (${s.stores.length})` },
-          ]}
-        />
-      </div>
+      <PageHeader
+        icon="tag"
+        kicker="Торговля"
+        title="Товары и цены"
+        actions={
+          <Seg<Scope>
+            value={scope}
+            onChange={setScope}
+            options={[
+              { value: 'store', label: `🏪 ${store.name}` },
+              { value: 'network', label: `🌐 Вся сеть (${s.stores.length})` },
+            ]}
+          />
+        }
+      >
+        Розничные цены общие для всей сети. Остатки, себестоимость и витрина — у каждого магазина свои. Наценка считается к самой выгодной закупочной цене у доступных поставщиков. Множитель спроса меняется адаптивной моделью (см. «Аналитика и спрос»).
+      </PageHeader>
 
       <div className="grid g4">
         <Kpi label="📋 На витрине" value={scope === 'store' ? `${store.assortment.length} / ${limit}` : assortmentRows.length} sub={scope === 'store' ? 'товаров в ассортименте / максимум' : 'разных товаров во всех магазинах'} accent="var(--sky)" />

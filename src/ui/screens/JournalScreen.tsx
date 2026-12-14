@@ -5,7 +5,7 @@ import { getStore } from '../../engine/game';
 import type { CategoryId, ExpenseCategory, Operation, OpSource, OpType } from '../../engine/types';
 import { fmtDate, fmtMoney, fmtTime } from '../../engine/util';
 import { useGame } from '../../state/gameStore';
-import { Card, Kpi, Modal, Money, Pager, SortTh, useDebounced, usePaged, type SortState } from '../components/common';
+import { Card, Kpi, Modal, Money, Pager, SortTh, useDebounced, usePaged, type SortState, PageHeader } from '../components/common';
 import { ui, useUi } from '../uiStore';
 
 const SOURCE_NAMES: Record<OpSource, string> = {
@@ -22,18 +22,19 @@ export function JournalScreen() {
   const [tab, setTab] = useState<'ops' | 'rec'>('ops');
   return (
     <div className="col gap-lg">
-      <div className="page-head">
-        <div>
-          <h1>📜 Журнал операций</h1>
-          <p>Каждая продажа, поставка, расход и движение денег. Откройте любую операцию, чтобы увидеть, как она изменила деньги и остатки.</p>
-        </div>
-      </div>
+      <PageHeader
+        icon="journal"
+        kicker="Деньги"
+        title="Журнал операций"
+      >
+        Каждая продажа, поставка, расход и движение денег. Откройте любую операцию, чтобы увидеть, как она изменила деньги и остатки.
+      </PageHeader>
       <div className="tabs">
         <button className={tab === 'ops' ? 'on' : ''} onClick={() => setTab('ops')}>
-          📜 Операции
+          Операции
         </button>
         <button className={tab === 'rec' ? 'on' : ''} onClick={() => setTab('rec')}>
-          ✅ Сверка с журналом
+          Сверка с журналом
         </button>
       </div>
       {tab === 'ops' ? <OpsTable /> : <Reconciliation />}

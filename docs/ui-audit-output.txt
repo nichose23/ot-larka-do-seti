@@ -1,0 +1,50 @@
+✅  light desktop Магазин            overflowX=0 contrastFails=0
+✅  light desktop Закупки и касса    overflowX=0 contrastFails=0
+✅  light desktop Товары и цены      overflowX=0 contrastFails=0
+✅  light desktop Финансы            overflowX=0 contrastFails=0
+✅  light desktop Журнал операций    overflowX=0 contrastFails=0
+✅  light desktop Автоматизация      overflowX=0 contrastFails=0
+✅  light desktop Аналитика и спрос  overflowX=0 contrastFails=0
+✅  light desktop Развитие           overflowX=0 contrastFails=0
+✅  light tablet  Магазин            overflowX=0 contrastFails=0
+✅  light tablet  Закупки и касса    overflowX=0 contrastFails=0
+✅  light tablet  Товары и цены      overflowX=0 contrastFails=0
+✅  light tablet  Финансы            overflowX=0 contrastFails=0
+✅  light tablet  Журнал операций    overflowX=0 contrastFails=0
+✅  light tablet  Автоматизация      overflowX=0 contrastFails=0
+✅  light tablet  Аналитика и спрос  overflowX=0 contrastFails=0
+✅  light tablet  Развитие           overflowX=0 contrastFails=0
+✅  light mobile  Магазин            overflowX=0 contrastFails=0
+✅  light mobile  Закупки и касса    overflowX=0 contrastFails=0
+✅  light mobile  Товары и цены      overflowX=0 contrastFails=0
+✅  light mobile  Финансы            overflowX=0 contrastFails=0
+✅  light mobile  Журнал операций    overflowX=0 contrastFails=0
+✅  light mobile  Автоматизация      overflowX=0 contrastFails=0
+✅  light mobile  Аналитика и спрос  overflowX=0 contrastFails=0
+✅  light mobile  Развитие           overflowX=0 contrastFails=0
+✅  dark  desktop Магазин            overflowX=0 contrastFails=0
+✅  dark  desktop Закупки и касса    overflowX=0 contrastFails=0
+✅  dark  desktop Товары и цены      overflowX=0 contrastFails=0
+✅  dark  desktop Финансы            overflowX=0 contrastFails=0
+✅  dark  desktop Журнал операций    overflowX=0 contrastFails=0
+✅  dark  desktop Автоматизация      overflowX=0 contrastFails=0
+✅  dark  desktop Аналитика и спрос  overflowX=0 contrastFails=0
+✅  dark  desktop Развитие           overflowX=0 contrastFails=0
+✅  dark  tablet  Магазин            overflowX=0 contrastFails=0
+✅  dark  tablet  Закупки и касса    overflowX=0 contrastFails=0
+✅  dark  tablet  Товары и цены      overflowX=0 contrastFails=0
+✅  dark  tablet  Финансы            overflowX=0 contrastFails=0
+✅  dark  tablet  Журнал операций    overflowX=0 contrastFails=0
+✅  dark  tablet  Автоматизация      overflowX=0 contrastFails=0
+✅  dark  tablet  Аналитика и спрос  overflowX=0 contrastFails=0
+✅  dark  tablet  Развитие           overflowX=0 contrastFails=0
+✅  dark  mobile  Магазин            overflowX=0 contrastFails=0
+✅  dark  mobile  Закупки и касса    overflowX=0 contrastFails=0
+✅  dark  mobile  Товары и цены      overflowX=0 contrastFails=0
+✅  dark  mobile  Финансы            overflowX=0 contrastFails=0
+✅  dark  mobile  Журнал операций    overflowX=0 contrastFails=0
+✅  dark  mobile  Автоматизация      overflowX=0 contrastFails=0
+✅  dark  mobile  Аналитика и спрос  overflowX=0 contrastFails=0
+✅  dark  mobile  Развитие           overflowX=0 contrastFails=0
+
+Итог: 48 проверок экранов, с замечаниями: 0

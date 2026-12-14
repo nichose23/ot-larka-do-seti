@@ -5,7 +5,7 @@ import { dailyFixedCosts, getStore, invest, transfer, withdraw } from '../../eng
 import type { ExpenseCategory } from '../../engine/types';
 import { fmtMoney, pct } from '../../engine/util';
 import { game, newRequestId, useGame } from '../../state/gameStore';
-import { BarChart, Card, Kpi, Money, moneyInputToKopecks, Seg, shortMoneyAxis } from '../components/common';
+import { BarChart, Card, Kpi, Money, moneyInputToKopecks, Seg, shortMoneyAxis, PageHeader } from '../components/common';
 import { ui, useUi } from '../uiStore';
 
 export function FinanceScreen() {
@@ -32,12 +32,13 @@ export function FinanceScreen() {
 
   return (
     <div className="col gap-lg">
-      <div className="page-head">
-        <div>
-          <h1>💰 Финансы</h1>
-          <p>Все показатели считаются из журнала операций. Нажмите на показатель, чтобы увидеть операции, из которых он сложился.</p>
-        </div>
-      </div>
+      <PageHeader
+        icon="wallet"
+        kicker="Деньги"
+        title="Финансы"
+      >
+        Все показатели считаются из журнала операций. Нажмите на показатель, чтобы увидеть операции, из которых он сложился.
+      </PageHeader>
 
       <Card>
         <div className="row wrap between">
@@ -90,9 +91,9 @@ export function FinanceScreen() {
           <BarChart
             labels={series.map((d) => `Д${d.day}`)}
             series={[
-              { name: 'Выручка', color: '#4cc9f0', values: series.map((d) => d.revenue) },
-              { name: 'Валовая прибыль', color: '#2ee6a6', values: series.map((d) => d.gross) },
-              { name: 'Чистая прибыль', color: '#ffc53d', values: series.map((d) => d.net) },
+              { name: 'Выручка', color: 'var(--chart-1)', values: series.map((d) => d.revenue) },
+              { name: 'Валовая прибыль', color: 'var(--chart-2)', values: series.map((d) => d.gross) },
+              { name: 'Чистая прибыль', color: 'var(--chart-3)', values: series.map((d) => d.net) },
             ]}
             format={shortMoneyAxis}
           />
@@ -170,7 +171,7 @@ export function FinanceScreen() {
                 ± переводы между точками <span className="num">{fmtMoney(allTime.transfersIn - allTime.transfersOut, { sign: true })}</span>
               </div>
             )}
-            <div style={{ borderTop: '1px dashed #38408a', marginTop: 6, paddingTop: 6 }}>
+            <div className="formula-total">
               = <b className="num">{fmtMoney(formula)}</b> · фактически в кассе <b className="num">{fmtMoney(cashNow)}</b> {formula === cashNow ? '✅ сходится' : '❌ расхождение'}
             </div>
           </div>

@@ -6,7 +6,8 @@ import { stageGoal } from '../../engine/progression';
 import type { GameEvent } from '../../engine/types';
 import { fmtMoney, fmtNum, fmtTime } from '../../engine/util';
 import { game, newRequestId, useGame } from '../../state/gameStore';
-import { Card, Kpi, Money, Progress } from '../components/common';
+import { Card, Kpi, Money, PageHeader, Progress } from '../components/common';
+import { Icon } from '../components/Icon';
 import { StoreScene } from '../components/StoreScene';
 import { ui, useUi } from '../uiStore';
 
@@ -42,24 +43,25 @@ export function HomeScreen() {
 
   return (
     <div className="col gap-lg">
-      <div className="page-head">
-        <div>
-          <h1>
-            {f.emoji} {store.name}
-          </h1>
-          <p>
-            {store.district} · Этап «{STAGE_NAMES[s.stage]}» · открыт с дня {store.openedDay}
-          </p>
-        </div>
-        <div className="row wrap">
-          <button className="btn primary" onClick={() => ui.openTrade({ tab: 'buy' })}>
-            🚚 Заказать товар
-          </button>
-          <button className="btn" onClick={() => ui.openTrade({ tab: 'sell' })}>
-            🧾 Касса
-          </button>
-        </div>
-      </div>
+      <PageHeader
+        icon="store"
+        kicker={`${f.name} · ${store.district}`}
+        title={store.name}
+        actions={
+          <>
+            <button className="btn" onClick={() => ui.openTrade({ tab: 'sell' })}>
+              <Icon name="cash" size={17} />
+              Касса
+            </button>
+            <button className="btn primary" onClick={() => ui.openTrade({ tab: 'buy' })}>
+              <Icon name="truck" size={17} />
+              Заказать товар
+            </button>
+          </>
+        }
+      >
+        Этап «{STAGE_NAMES[s.stage]}» · открыт с дня {store.openedDay} · время работы 8:00–22:00
+      </PageHeader>
 
       {!s.tutorialDismissed && <Tutorial />}
 

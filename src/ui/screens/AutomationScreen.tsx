@@ -17,7 +17,7 @@ import {
 import { ruleLimit } from '../../engine/progression';
 import { CATEGORIES, PRODUCTS, PRODUCT_MAP, SUPPLIER_MAP } from '../../engine/catalog';
 import { fmtMoney, fmtTime } from '../../engine/util';
-import { Card, Kpi, Money, Pager, Toggle, usePaged } from '../components/common';
+import { Card, Kpi, Money, Pager, Toggle, usePaged, PageHeader } from '../components/common';
 
 type ResultFilter = 'all' | 'ok' | 'fail';
 
@@ -177,18 +177,18 @@ export function AutomationScreen() {
 
   return (
     <div className="col gap-lg">
-      <div className="page-head">
-        <div>
-          <h1>🤖 Автоматизация</h1>
-          <p>
-            Правило автоматически заказывает товар, когда остаток падает НИЖЕ минимума. Если денег не хватает, закупка не проводится, а срабатывание
-            сохраняется как неудачное с недостающей суммой. Повтор — не чаще раза в игровой час.
-          </p>
-        </div>
-        <div className="badge purchase">
-          Правил: {s.rules.length} / {limit >= 999 ? 'без ограничений' : limit}
-        </div>
-      </div>
+      <PageHeader
+        icon="bot"
+        kicker="Управление"
+        title="Автоматизация"
+        actions={
+          <div className="badge purchase">
+            Правил: {s.rules.length} / {limit >= 999 ? 'без ограничений' : limit}
+          </div>
+        }
+      >
+        Правило автоматически заказывает товар, когда остаток падает НИЖЕ минимума. Если денег не хватает, закупка не проводится, а срабатывание сохраняется как неудачное с недостающей суммой. Повтор — не чаще раза в игровой час.
+      </PageHeader>
 
       <Card title={editId ? `Редактирование правила ${editId}` : 'Новое правило'}>
         <div className="grid g3">

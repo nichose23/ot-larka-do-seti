@@ -90,7 +90,7 @@ function WorldScene({ s, insets }: { s: GameState; insets: Insets }) {
   const reduced = useReducedMotion();
   const store = getStore(s, u.storeId) ?? s.stores[0]!;
   const mapMode = u.view === 'map' && s.stage >= 3;
-  const kind = sceneKind(s, store);
+  const kind = sceneKind(store);
   const layout = LAYOUTS[kind];
   const sceneKey = `${s.createdAt}:${store.id}:${kind}:${mapMode ? 'map' : 'store'}`;
 

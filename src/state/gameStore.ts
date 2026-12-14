@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { advance, createInitialState, minutesToClose } from '../engine/game';
+import { advance, createInitialState, migrateState, minutesToClose } from '../engine/game';
 import { computeMetrics } from '../engine/finance';
 import type { GameState, TickContext, VisualEvent } from '../engine/types';
 import { loadGame, saveGame, SaveConflictError, type SaveCursor } from './persist';
@@ -64,6 +64,8 @@ class GameStore {
       if (loaded) {
         this.state = loaded.state;
         this.cursor = loaded.cursor;
+        // Старое сохранение дополняется новыми полями (закупщик, профиль точки); форматы точек не меняются
+        if (migrateState(this.state)) this.dirty = true;
         this.speed = 0; // после загрузки игра на паузе — игрок сам продолжает
       } else {
         this.state = createInitialState();

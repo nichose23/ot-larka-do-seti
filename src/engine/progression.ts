@@ -1,6 +1,6 @@
-import { CATEGORIES, FORMATS, MAX_STORES, OPEN_STORE_BASE_COST, STAGE_NAMES, UPGRADE_SHOP_COST, rub } from './catalog';
+import { CATEGORIES, FORMATS, MAX_STORES, OPEN_STORE_BASE_COST, STAFF, STAGE_NAMES, UPGRADE_SHOP_COST, rub } from './catalog';
 import { computeMetrics } from './finance';
-import type { CategoryId, GameState, Kopecks, StageId } from './types';
+import type { CategoryId, GameState, Kopecks, StaffRole, StageId } from './types';
 
 export interface Requirement {
   id: string;
@@ -33,7 +33,8 @@ export function totalRevenue(s: GameState): Kopecks {
 }
 
 export function staffCount(s: GameState): number {
-  return s.stores.reduce((a, st) => a + st.staff.cashier + st.staff.consultant + st.staff.stockkeeper, 0);
+  const roles = Object.keys(STAFF) as StaffRole[];
+  return s.stores.reduce((a, st) => a + roles.reduce((b, r) => b + (st.staff[r] ?? 0), 0), 0);
 }
 
 export function openStoreCost(s: GameState): Kopecks {
@@ -79,7 +80,7 @@ export function stageGoal(s: GameState): StageGoal | null {
       unlocks: [
         `Категории: ${categoriesForStage(2).filter((c) => CATEGORIES[c].stage === 2).map((c) => CATEGORIES[c].name).join(', ')}`,
         `Склад ${FORMATS.shop.capacity} ед. вместо ${FORMATS.kiosk.capacity}, витрина на ${FORMATS.shop.assortmentLimit} товаров`,
-        'Найм сотрудников: кассиры, консультанты, кладовщики',
+        'Найм сотрудников: кассиры, консультанты, кладовщики и закупщик',
         'Поставщик «ФермерПродукт», до 12 правил автоматизации',
       ],
       benefits: [`Поток покупателей ×${(FORMATS.shop.baseTraffic / FORMATS.kiosk.baseTraffic).toFixed(1).replace('.', ',')}`, 'Выше средний чек за счёт новых категорий'],

@@ -23,6 +23,8 @@ const EVENT_ICON: Record<GameEvent['kind'], IconName> = {
   delivery: 'truck',
   automation: 'bot',
   automation_fail: 'alert',
+  buyer: 'cart',
+  buyer_fail: 'alert',
   expense: 'receipt',
   day: 'calendar',
   stage: 'rocket',

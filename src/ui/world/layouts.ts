@@ -1,6 +1,6 @@
 // Геометрия сцен трёх форматов в координатах мира (viewBox 1600×900, земля y = 720).
 // Здания, полки, кассы и маршруты акторов читают одни и те же числа отсюда.
-import type { GameState, Store } from '../../engine/types';
+import type { Store } from '../../engine/types';
 
 export interface Pt {
   x: number;
@@ -61,6 +61,7 @@ export interface Layout {
     cashier: Pt[];
     consultant: Pt[];
     stockkeeper: Pt[];
+    buyer: Pt[];
   };
 }
 
@@ -100,7 +101,7 @@ export const LAYOUTS: Record<SceneKind, Layout> = {
     stopX: 184,
     roofAd: null,
     lamps: [60, 1300],
-    staff: { owner: { x: 902, y: 700 }, cashier: [], consultant: [], stockkeeper: [] },
+    staff: { owner: { x: 902, y: 700 }, cashier: [], consultant: [], stockkeeper: [], buyer: [] },
   },
   shop: {
     kind: 'shop',
@@ -126,6 +127,7 @@ export const LAYOUTS: Record<SceneKind, Layout> = {
       cashier: [{ x: 440, y: 712 }, { x: 404, y: 712 }],
       consultant: [{ x: 686, y: 718 }, { x: 866, y: 718 }],
       stockkeeper: [{ x: 1104, y: 714 }, { x: 1186, y: 714 }],
+      buyer: [{ x: 1146, y: 714 }],
     },
   },
   super: {
@@ -158,14 +160,19 @@ export const LAYOUTS: Record<SceneKind, Layout> = {
       cashier: [{ x: 326, y: 712 }, { x: 486, y: 712 }],
       consultant: [{ x: 699, y: 718 }, { x: 1043, y: 718 }],
       stockkeeper: [{ x: 1290, y: 714 }, { x: 1372, y: 714 }],
+      buyer: [{ x: 1331, y: 714 }],
     },
   },
 };
 
-/** Этап 3 или формат сети — супермаркет; этап 2 или формат магазина — магазин у дома; иначе ларёк. */
-export function sceneKind(s: GameState, st: Store): SceneKind {
-  if (st.format === 'chain' || s.stage === 3) return 'super';
-  if (st.format === 'shop' || s.stage === 2) return 'shop';
+/**
+ * Тип здания определяется только форматом самой точки (Store.format), а не этапом всей сети.
+ * Этап сети открывает категории, поставщиков и сетевые функции, но не перестраивает уже открытые магазины:
+ * магазин у дома остаётся магазином и после открытия второй точки-супермаркета.
+ */
+export function sceneKind(st: Pick<Store, 'format'>): SceneKind {
+  if (st.format === 'chain') return 'super';
+  if (st.format === 'shop') return 'shop';
   return 'kiosk';
 }
 

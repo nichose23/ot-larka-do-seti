@@ -180,6 +180,7 @@ export interface StaffDef {
   salary: Kopecks; // в день
   hireCost: Kopecks; // разовая стоимость найма (обучение, форма) — операционный расход
   effect: string;
+  maxPerStore?: number; // ограничение роли сверх лимита формата (закупщик — один на точку)
 }
 
 export const STAFF: Record<StaffRole, StaffDef> = {
@@ -207,7 +208,24 @@ export const STAFF: Record<StaffRole, StaffDef> = {
     hireCost: rub(2000),
     effect: '+30% к вместимости склада и −25% к стоимости доставки',
   },
+  buyer: {
+    role: 'buyer',
+    name: 'Закупщик',
+    emoji: '🛒',
+    salary: rub(1400),
+    hireCost: rub(4000),
+    effect: 'Сам заказывает товар по вашим правилам: фиксированной партией или до полной витрины',
+    maxPerStore: 1,
+  },
 };
+
+// Целевой запас одного места витрины, шт. Режим закупщика «Пополнять полки полностью» доводит остаток
+// каждого товара до этого уровня. Сумма по всем местам витрины не превышает вместимость склада формата:
+// ларёк 35 × 12 = 420 ≤ 450, магазин 50 × 30 = 1 500 ≤ 1 600, супермаркет 60 × 37 = 2 220 ≤ 2 400.
+export const SHELF_TARGET: Record<FormatId, number> = { kiosk: 35, shop: 50, chain: 60 };
+
+// Сколько вариантов оформления есть у каждого формата (визуальные профили точек).
+export const LOOK_VARIANTS = 6;
 
 export interface LocationDef {
   id: string;

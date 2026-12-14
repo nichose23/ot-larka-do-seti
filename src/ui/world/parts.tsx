@@ -174,7 +174,7 @@ export function PersonBody({ look, apron, cap, bag = false }: { look: Look; apro
 }
 
 export const OWNER_LOOK: Look = { coat: '#3f6b5a', coatDark: '#33574a', pants: '#2f3540', skin: '#eac3a0', hair: '#4a3626', hat: null };
-const STAFF_LOOKS: Record<'cashier' | 'consultant' | 'stockkeeper', Look[]> = {
+const STAFF_LOOKS: Record<'cashier' | 'consultant' | 'stockkeeper' | 'buyer', Look[]> = {
   cashier: [
     { coat: '#e9e2d4', coatDark: '#d3cab8', pants: '#3b3a36', skin: '#f1c9a5', hair: '#6b4a2e', hat: null },
     { coat: '#e9e2d4', coatDark: '#d3cab8', pants: '#2f3540', skin: '#d9a57f', hair: '#1f1d1b', hat: null },
@@ -187,10 +187,14 @@ const STAFF_LOOKS: Record<'cashier' | 'consultant' | 'stockkeeper', Look[]> = {
     { coat: '#5a6b4f', coatDark: '#4a5841', pants: '#2b3a4a', skin: '#c99572', hair: '#1f1d1b', hat: null },
     { coat: '#5a6b4f', coatDark: '#4a5841', pants: '#2f3540', skin: '#f1c9a5', hair: '#6b4a2e', hat: null },
   ],
+  buyer: [
+    { coat: '#3f5f86', coatDark: '#334e70', pants: '#2f3540', skin: '#e7bd98', hair: '#3a2a20', hat: null },
+    { coat: '#3f5f86', coatDark: '#334e70', pants: '#3b3a36', skin: '#d9a57f', hair: '#1f1d1b', hat: null },
+  ],
 };
 const APRON = '#b8652a';
 
-export function StaffFigure({ role, i, at, flip }: { role: 'owner' | 'cashier' | 'consultant' | 'stockkeeper'; i: number; at: Pt; flip?: boolean }) {
+export function StaffFigure({ role, i, at, flip }: { role: 'owner' | 'cashier' | 'consultant' | 'stockkeeper' | 'buyer'; i: number; at: Pt; flip?: boolean }) {
   const look = role === 'owner' ? OWNER_LOOK : STAFF_LOOKS[role][i % 2]!;
   const apron = role === 'cashier' || role === 'consultant' ? APRON : undefined;
   const cap = role === 'stockkeeper' ? '#3e4a37' : undefined;

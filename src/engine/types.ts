@@ -14,7 +14,7 @@ export type CategoryId =
   | 'frozen';
 
 export type ExpenseCategory = 'rent' | 'salary' | 'logistics' | 'utilities' | 'marketing';
-export type StaffRole = 'cashier' | 'consultant' | 'stockkeeper';
+export type StaffRole = 'cashier' | 'consultant' | 'stockkeeper' | 'buyer';
 
 export interface Product {
   id: string;
@@ -71,6 +71,58 @@ export interface Store {
   hourServed: number; // обслужено в текущем часе (для ограничения пропускной способности)
   hourIndex: number;
   counters: Record<number, StoreDayCounters>; // по дням
+  // Визуальный профиль точки (номер варианта оформления). Назначается один раз при открытии точки
+  // детерминированно по id и локации, сохраняется в игре и не зависит от этапа сети.
+  look: number;
+  // Настройки закупщика этой точки (у каждой точки свои) и защита от повторных заказов по товарам.
+  buyer: BuyerConfig;
+  buyerState: Record<string, BuyerItemState>;
+}
+
+/** Режим закупщика: фиксированная партия или пополнение до целевого уровня витрины. */
+export type BuyerMode = 'fixed' | 'fill';
+
+export interface BuyerConfig {
+  enabled: boolean;
+  scope: 'all' | 'selected'; // весь ассортимент точки или выбранные товары
+  products: string[]; // выбранные товары (для scope = 'selected')
+  supplierId: string; // 'auto' — подходящий поставщик выбирается автоматически
+  mode: BuyerMode;
+  fixedQty: number; // партия в режиме 'fixed', шт. каждого товара
+  minStock: number; // порог: заказ, когда остаток товара опускается до этого значения или ниже
+  keepReserve: boolean; // не тратить деньги, нужные на сегодняшние обязательные платежи
+  maxOrder: Kopecks; // предел суммы одного заказа (0 — без предела)
+}
+
+/** Состояние товара для закупщика: защита от серии одинаковых заказов и частых повторов после отказа. */
+export interface BuyerItemState {
+  armed: boolean; // false — заказ уже сделан, ждём, пока остаток поднимется выше порога
+  lastOrderAbs: number; // абсолютная игровая минута последнего заказа
+  lastFailAbs: number; // абсолютная игровая минута последней неудачной попытки
+  lastFailCode?: string;
+}
+
+export type BuyerFailCode = 'money' | 'space' | 'supplier' | 'minorder' | 'nostaff' | 'error';
+
+export interface BuyerLogEntry {
+  id: string; // BL-000001
+  seq: number;
+  day: number;
+  minute: number;
+  storeId: string;
+  supplierId?: string;
+  mode: BuyerMode;
+  lines: { productId: string; qty: number; stockBefore: number }[];
+  goods: Kopecks;
+  fee: Kopecks;
+  total: Kopecks;
+  success: boolean;
+  code?: BuyerFailCode;
+  reason?: string;
+  shortfall?: Kopecks;
+  opId?: string; // операция поставки в общем журнале
+  feeOpId?: string; // связанная операция доставки
+  source: 'realtime' | 'simulation';
 }
 
 export type OpType =
@@ -83,7 +135,7 @@ export type OpType =
   | 'transfer_out' // перевод денег в другой магазин сети
   | 'transfer_in'; // поступление перевода из другого магазина
 
-export type OpSource = 'player' | 'automation' | 'simulation' | 'system' | 'customer';
+export type OpSource = 'player' | 'automation' | 'buyer' | 'simulation' | 'system' | 'customer';
 
 export interface OpLine {
   productId: string;
@@ -190,9 +242,10 @@ export interface GameEvent {
   day: number;
   minute: number;
   storeId?: string;
-  kind: 'sale' | 'stockout' | 'queue' | 'delivery' | 'automation' | 'automation_fail' | 'expense' | 'day' | 'stage' | 'store' | 'info' | 'warning' | 'demand';
+  kind: 'sale' | 'stockout' | 'queue' | 'delivery' | 'automation' | 'automation_fail' | 'buyer' | 'buyer_fail' | 'expense' | 'day' | 'stage' | 'store' | 'info' | 'warning' | 'demand';
   text: string;
   amount?: Kopecks;
+  code?: string; // уточнение для уведомлений (например, причина отказа закупщика)
 }
 
 export interface GameSettings {
@@ -214,9 +267,10 @@ export interface GameState {
   demand: Record<string, number>; // адаптивные множители спроса
   operations: Operation[];
   automationLog: AutomationLogEntry[];
+  buyerLog: BuyerLogEntry[]; // журнал закупщиков всех точек (последние записи)
   demandLog: DemandLogEntry[];
   events: GameEvent[]; // последние события (ограниченный буфер)
-  seq: { op: number; auto: number; demand: number; event: number; store: number; rule: number; customer: number };
+  seq: { op: number; auto: number; demand: number; event: number; store: number; rule: number; customer: number; buyer: number };
   processedRequests: string[]; // защита от повторного проведения одной и той же команды
   totals: { customersServed: number; revenue: Kopecks };
   stageHistory: { stage: StageId; day: number }[];

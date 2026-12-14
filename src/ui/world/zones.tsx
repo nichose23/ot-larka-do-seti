@@ -75,6 +75,7 @@ const ROLE_HINT: Record<StaffRole | 'owner', string> = {
   cashier: 'кассир',
   consultant: 'консультант',
   stockkeeper: 'кладовщик',
+  buyer: 'закупщик',
 };
 
 /** Фигуры сотрудников на своих местах (максимум 2 на роль); клик → «Персонал». */

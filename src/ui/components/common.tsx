@@ -1,10 +1,42 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { fmtMoney } from '../../engine/util';
 import { ui, useUi } from '../uiStore';
+import { Icon, type IconName } from './Icon';
 
 export function Money({ k, sign, className = '', colored }: { k: number; sign?: boolean; className?: string; colored?: boolean }) {
   const cls = colored ? (k > 0 ? 'pos' : k < 0 ? 'neg' : '') : '';
   return <span className={`money ${cls} ${className}`}>{fmtMoney(k, { sign })}</span>;
+}
+
+/** Единый заголовок экрана: иконка, надзаголовок, название, описание и действия справа. */
+export function PageHeader({
+  icon,
+  kicker,
+  title,
+  children,
+  actions,
+}: {
+  icon: IconName;
+  kicker?: ReactNode;
+  title: ReactNode;
+  children?: ReactNode;
+  actions?: ReactNode;
+}) {
+  return (
+    <div className="page-head">
+      <div className="page-title">
+        <div className="page-ico">
+          <Icon name={icon} size={24} />
+        </div>
+        <div className="grow">
+          {kicker && <div className="page-kicker">{kicker}</div>}
+          <h1>{title}</h1>
+          {children && <p>{children}</p>}
+        </div>
+      </div>
+      {actions && <div className="row wrap">{actions}</div>}
+    </div>
+  );
 }
 
 export function Card({ title, sub, actions, children, className = '' }: { title?: ReactNode; sub?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string }) {
@@ -59,8 +91,8 @@ export function Modal({ title, onClose, children, wide }: { title: ReactNode; on
       <div className={`modal ${wide ? 'wide' : ''}`} role="dialog" aria-modal="true">
         <div className="modal-head">
           <h2>{title}</h2>
-          <button className="btn ghost sm" onClick={onClose} aria-label="Закрыть">
-            ✕
+          <button className="icon-btn ghost" onClick={onClose} aria-label="Закрыть" title="Закрыть (Esc)">
+            <Icon name="close" size={18} />
           </button>
         </div>
         {children}
@@ -197,25 +229,25 @@ export function BarChart({
           const v = min + (range * i) / ticks;
           return (
             <g key={i}>
-              <line x1={padL} x2={W} y1={y(v)} y2={y(v)} stroke="#2a3168" strokeDasharray="3 4" />
-              <text x={padL - 6} y={y(v) + 4} fill="#6f76a8" fontSize="11" textAnchor="end">
+              <line className="grid-line" x1={padL} x2={W} y1={y(v)} y2={y(v)} strokeDasharray="3 4" />
+              <text className="axis" x={padL - 6} y={y(v) + 4} textAnchor="end">
                 {format(v)}
               </text>
             </g>
           );
         })}
-        {min < 0 && <line x1={padL} x2={W} y1={y(0)} y2={y(0)} stroke="#6f76a8" />}
+        {min < 0 && <line className="zero-line" x1={padL} x2={W} y1={y(0)} y2={y(0)} />}
         {labels.map((lab, i) => (
           <g key={i} onMouseEnter={() => setHover(i)}>
-            <rect x={padL + i * groupW} y={padT} width={groupW} height={H - padT - padB} fill={hover === i ? 'rgba(255,255,255,0.04)' : 'transparent'} />
+            <rect className={hover === i ? 'hover-col' : undefined} x={padL + i * groupW} y={padT} width={groupW} height={H - padT - padB} fill={hover === i ? undefined : 'transparent'} rx={4} />
             {series.map((s, j) => {
               const v = s.values[i] ?? 0;
               const top = y(Math.max(v, 0));
               const h = Math.abs(y(v) - y(0));
-              return <rect key={j} x={padL + i * groupW + groupW * 0.11 + j * barW} y={top} width={barW - 1} height={Math.max(1, h)} rx={2} fill={s.color} opacity={0.9} />;
+              return <rect key={j} x={padL + i * groupW + groupW * 0.11 + j * barW} y={top} width={barW - 1} height={Math.max(1, h)} rx={3} style={{ fill: s.color }} opacity={0.92} />;
             })}
             {i % step === 0 && (
-              <text x={padL + i * groupW + groupW / 2} y={H - 8} fill="#6f76a8" fontSize="11" textAnchor="middle">
+              <text className="axis" x={padL + i * groupW + groupW / 2} y={H - 8} textAnchor="middle">
                 {lab}
               </text>
             )}

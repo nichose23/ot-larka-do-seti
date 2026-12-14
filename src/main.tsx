@@ -2,11 +2,20 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './styles.css';
 import { App } from './ui/App';
+import { uiPrefs } from './ui/prefs';
 import { game } from './state/gameStore';
+
+// Тема применяется до первого рендера, чтобы не было вспышки другой темы
+uiPrefs.init();
 
 const root = createRoot(document.getElementById('root')!);
 root.render(
-  <div style={{ display: 'grid', placeItems: 'center', height: '100vh', color: '#a3a9d6' }}>Загрузка сохранения…</div>,
+  <div className="boot" role="status">
+    <div className="boot-inner">
+      <div className="boot-logo">🏪</div>
+      <div>Загрузка сохранения…</div>
+    </div>
+  </div>,
 );
 
 void game.init().then(() => {

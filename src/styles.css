@@ -315,17 +315,8 @@ a { color: var(--info); }
 .dock-btn .num-badge { position: absolute; top: 3px; right: 10px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px; background: var(--neg); color: #fff; font-size: 10.5px; font-weight: 700; display: grid; place-items: center; }
 .dock-sep { width: 1px; background: var(--border); margin: 8px 3px; }
 
-/* Всплывающие уведомления */
-.notif-stack { position: absolute; top: calc(var(--hud-h) + var(--gap-edge) + 8px); right: var(--gap-edge); width: 340px; z-index: 50; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
-.notif-card { pointer-events: auto; padding: 12px; border-left: 3px solid var(--info); animation: popIn 0.22s var(--ease); }
-.notif-card.danger { border-left-color: var(--neg); }
-.notif-card.warn { border-left-color: var(--accent); }
-.notif-card.success { border-left-color: var(--pos); }
-.notif-top { display: flex; gap: 10px; align-items: flex-start; }
+/* Записи центра уведомлений (сами уведомления поверх мира не всплывают) */
 .notif-ico { width: 32px; height: 32px; border-radius: var(--r); background: var(--surface-2); display: grid; place-items: center; flex: none; color: var(--text-2); }
-.notif-card.danger .notif-ico { color: var(--neg); background: var(--neg-soft); }
-.notif-card.warn .notif-ico { color: var(--accent); background: var(--accent-soft); }
-.notif-card.success .notif-ico { color: var(--pos); background: var(--pos-soft); }
 .notif-title { font-weight: 650; font-size: 13.5px; }
 .notif-body { font-size: 12.5px; color: var(--text-2); margin-top: 2px; }
 .notif-meta { font-size: 11px; color: var(--text-2); margin-top: 3px; font-family: var(--mono); }
@@ -336,6 +327,9 @@ a { color: var(--info); }
 .popover { position: absolute; z-index: 70; top: calc(var(--hud-h) + var(--gap-edge) + 6px); right: var(--gap-edge); width: min(420px, calc(100vw - 24px)); max-height: calc(100dvh - var(--hud-h) - 40px); overflow: auto; padding: 12px; animation: popIn 0.18s var(--ease); }
 .popover-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
 .popover-head h2 { font-size: 15px; }
+.popover.notif-center { width: min(420px, calc(100vw - 24px)); max-height: min(540px, calc(100dvh - var(--hud-h) - var(--dock-h) - 48px)); overscroll-behavior: contain; }
+/* Кнопка «Уведомления»: при подписи счётчик стоит в строке после неё, без подписи — в углу иконки */
+.hud-btn.notif-btn .count-badge { position: static; margin-left: 1px; }
 .notif-group-title { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; color: var(--text-3); margin: 10px 0 4px; }
 .notif-row { display: flex; gap: 10px; padding: 10px; border-radius: var(--r); border: 1px solid var(--border); background: var(--surface); margin-bottom: 6px; }
 .notif-row.unread { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); background: var(--accent-soft); }
@@ -360,6 +354,9 @@ a { color: var(--info); }
 .receipt .rc-sub { text-align: center; font-size: 11.5px; opacity: 0.7; margin-bottom: 8px; }
 .receipt .rc-line { display: flex; justify-content: space-between; gap: 8px; padding: 2px 0; }
 .receipt .rc-total { border-top: 1px dashed rgba(42, 38, 32, 0.5); margin-top: 6px; padding-top: 6px; font-weight: 700; font-size: 14px; }
+.receipt .rc-hide { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 10px; font-family: var(--font); font-size: 12.5px; cursor: pointer; user-select: none; }
+.receipt .rc-hide input { width: 16px; height: 16px; margin: 0; accent-color: var(--paper-ink); cursor: pointer; }
+.receipt .rc-note { margin-top: 4px; text-align: center; font-family: var(--font); font-size: 11.5px; opacity: 0.75; }
 .receipt .rc-actions { display: flex; gap: 6px; justify-content: center; margin-top: 12px; font-family: var(--font); }
 .receipt .btn { background: #fff; color: var(--paper-ink); border-color: rgba(42, 38, 32, 0.25); }
 .receipt .btn.primary { background: var(--paper-ink); color: var(--paper); border-color: transparent; }
@@ -679,6 +676,7 @@ table.t { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 
   .store-sub { display: none; }
   .hud-btn.hud-btn-text { width: 40px; padding: 0; justify-content: center; }
   .hud-btn-label { display: none; }
+  .hud-btn.notif-btn .count-badge { position: absolute; margin: 0; }
   .hud-btn.help-btn { display: none; }
   .goal-tracker { width: 252px; }
   .dock-btn { min-width: 58px; font-size: 11px; }
@@ -722,7 +720,6 @@ table.t { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 
   .win-ico { width: 30px; height: 30px; }
   .win-close { width: 44px; height: 44px; }
   .win-body { padding: 12px; }
-  .notif-stack { right: var(--gap-edge); left: var(--gap-edge); width: auto; top: calc(var(--hud-h) + var(--gap-edge) + 44px); }
   .toasts { bottom: calc(var(--dock-h) + 12px); }
   .receipt { top: calc(var(--hud-h) + 52px); }
   .scene-hint { bottom: calc(var(--dock-h) + 12px); }

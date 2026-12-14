@@ -18,6 +18,7 @@ import { DistrictMap } from './DistrictMap';
 import { Kiosk } from './Kiosk';
 import { LAYOUTS, ROOF_AD_H, ROOF_AD_W, sceneKind, type Layout, type Pt } from './layouts';
 import { lightAt, seasonOf, type Light } from './light';
+import { LocationDecor } from './LocationDecor';
 import { BusStop, RoofAd, WorldCtx, type WorldCtxValue } from './parts';
 import { ShelfPopover } from './ShelfPopover';
 import { slotPoint } from './Shelves';
@@ -90,7 +91,7 @@ function WorldScene({ s, insets }: { s: GameState; insets: Insets }) {
   const reduced = useReducedMotion();
   const store = getStore(s, u.storeId) ?? s.stores[0]!;
   const mapMode = u.view === 'map' && s.stage >= 3;
-  const kind = sceneKind(s, store);
+  const kind = sceneKind(store);
   const layout = LAYOUTS[kind];
   const sceneKey = `${s.createdAt}:${store.id}:${kind}:${mapMode ? 'map' : 'store'}`;
 
@@ -220,12 +221,13 @@ function WorldScene({ s, insets }: { s: GameState; insets: Insets }) {
       {ready && mapMode && <DistrictMap s={s} storeId={store.id} W={W} H={H} insets={insets} light={light} />}
       {ready && !mapMode && (
         <WorldCtx.Provider value={ctx}>
-          <svg data-tut="world" className="scene-svg" viewBox={viewBoxOf(cam)} preserveAspectRatio="none" role="group" aria-label={`Сцена: ${store.name}`}>
+          <svg data-tut="world" data-scene={kind} data-look={store.look} data-store={store.id} className="scene-svg" viewBox={viewBoxOf(cam)} preserveAspectRatio="none" role="group" aria-label={`Сцена: ${store.name}`}>
             <SkyMemo light={light} />
             <StaticBack season={season} />
             <Shade amount={light.shade * 0.85} />
             <BackLights lights={light.lights} />
             <BusStop x={layout.stopX} ad={!layout.roofAd} {...adProps} />
+            <LocationDecor locationId={store.locationId} layout={layout} lights={light.lights} />
             <Building s={s} store={store} layout={layout} lights={light.lights} attn={allEmpty} />
             {layout.roofAd && <RoofAd x={layout.roofAd.x} y={layout.roofAd.y} w={ROOF_AD_W} h={ROOF_AD_H} roofY={layout.sign.y - 22} {...adProps} />}
             <Lamps xs={layout.lamps} lights={light.lights} />

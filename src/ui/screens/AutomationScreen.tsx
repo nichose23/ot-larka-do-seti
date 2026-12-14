@@ -20,6 +20,7 @@ import { fmtMoney, fmtTime } from '../../engine/util';
 import { Card, Kpi, Money, Pager, Toggle, usePaged, PageHeader } from '../components/common';
 import { Icon } from '../components/Icon';
 import { ProductIcon } from '../components/ProductIcon';
+import { BuyerStrip } from './BuyerSettings';
 
 type ResultFilter = 'all' | 'ok' | 'fail';
 
@@ -239,6 +240,7 @@ export function AutomationScreen() {
       >
         Правило заказывает товар, когда остаток падает ниже минимума. Если денег не хватает, закупка не проводится и в журнале остаётся неудачная попытка; повтор не чаще раза в игровой час.
       </PageHeader>
+      <BuyerStrip context="automation" />
 
       <div ref={formRef}>
       <Card title={editId ? `Правило ${editId}` : 'Новое правило'}>

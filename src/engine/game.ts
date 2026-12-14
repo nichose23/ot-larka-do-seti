@@ -8,6 +8,7 @@ import {
   HOUR_CURVE,
   LAST_INITIALS,
   LOCATION_MAP,
+  LOOK_VARIANTS,
   MARKETING_BOOST,
   MARKETING_DAYS,
   MAX_STORES,
@@ -23,6 +24,7 @@ import {
 } from './catalog';
 import { adaptDemand, demandMult } from './demand';
 import { firstIndexOfDay } from './finance';
+import { buyerActive, buyerCovers, defaultBuyerConfig, runAllBuyers, runBuyer } from './procurement';
 import { categoriesForStage, openStoreCost, ruleLimit, stageGoal } from './progression';
 import type {
   ActionResult,
@@ -45,7 +47,8 @@ import type {
 } from './types';
 import { clamp, fmtMoney, isWeekend, poisson, rand, randInt, weightedPick } from './util';
 
-export const SAVE_VERSION = 1;
+// 2 — закупщик (staff.buyer, Store.buyer, buyerLog) и визуальный профиль точки (Store.look)
+export const SAVE_VERSION = 2;
 
 // ───────────────────────── Справочные вычисления ─────────────────────────
 
@@ -432,6 +435,7 @@ export function executeSale(s: GameState, req: SaleRequest, ctx?: TickContext): 
   rememberRequest(s, req.requestId);
   ctx?.visual?.push({ type: 'sale', storeId: st.id, amount: total, productIds: lines.map((l) => l.productId), source: req.source });
   runRulesFor(s, st.id, [...merged.keys()], ctx);
+  if (buyerActive(st)) runBuyer(s, st, ctx, [...merged.keys()]);
   return { ok: true, data: { opId: op.id, total } };
 }
 
@@ -597,8 +601,10 @@ export function hireStaff(s: GameState, storeId: string, role: StaffRole, reques
   if (!st) return { ok: false, error: 'Магазин не найден' };
   const limit = FORMATS[st.format].staffLimit;
   if (limit === 0) return { ok: false, error: 'В ларьке нет места для сотрудников: найм откроется после переезда в магазин у дома' };
-  if (st.staff[role] >= limit) return { ok: false, error: `Максимум ${limit} сотрудника этой роли в одном магазине` };
   const def = STAFF[role];
+  const roleLimit = Math.min(limit, def.maxPerStore ?? limit);
+  if (st.staff[role] >= roleLimit)
+    return { ok: false, error: roleLimit === 1 ? `${def.name} уже работает в этой точке: нужен только один` : `Максимум ${roleLimit} сотрудника этой роли в одном магазине` };
   // Разовая стоимость найма (обучение, форма, медкнижка) платится из кассы магазина и проводится как расход на персонал
   if (def.hireCost > 0 && st.cash < def.hireCost)
     return { ok: false, error: `Найм стоит ${fmtMoney(def.hireCost)}, в кассе ${fmtMoney(st.cash)}, не хватает ${fmtMoney(def.hireCost - st.cash)}`, shortfall: def.hireCost - st.cash };
@@ -607,6 +613,11 @@ export function hireStaff(s: GameState, storeId: string, role: StaffRole, reques
   st.staff[role]++;
   rememberRequest(s, requestId);
   pushEvent(s, { storeId, kind: 'info', text: `${st.name}: нанят ${def.name.toLowerCase()} (зарплата ${fmtMoney(def.salary)} в день)`, amount: def.hireCost ? -def.hireCost : undefined });
+  if (role === 'buyer') {
+    // Нанятый закупщик сразу приступает к работе с настройками точки (по умолчанию — партия 30 шт. при остатке ≤ 10)
+    st.buyer.enabled = true;
+    runBuyer(s, st, undefined);
+  }
   return { ok: true };
 }
 
@@ -617,6 +628,8 @@ export function fireStaff(s: GameState, storeId: string, role: StaffRole): Actio
   payMandatory(s, st, [{ category: 'salary', amount: STAFF[role].salary, note: `Расчёт при увольнении: ${STAFF[role].name.toLowerCase()}, зарплата за день ${s.day}`, cp: { kind: 'staff', id: 'staff', name: 'Сотрудники' } }], 'player');
   st.staff[role]--;
   pushEvent(s, { storeId, kind: 'info', text: `${st.name}: сотрудник «${STAFF[role].name}» уволен` });
+  if (role === 'buyer' && st.staff.buyer === 0 && st.buyer.enabled)
+    pushEvent(s, { storeId, kind: 'buyer_fail', code: 'nostaff', text: `${st.name}: закупщик остановлен — сотрудник не нанят. Настройки сохранены до следующего найма` });
   return { ok: true };
 }
 
@@ -635,10 +648,35 @@ export function startMarketing(s: GameState, storeId: string, requestId?: string
 
 // ───────────────────────── Развитие бизнеса ─────────────────────────
 
+/** Хэш строки (FNV-1a) — основа стабильного визуального профиля точки. */
+export function hashStr(x: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < x.length; i++) {
+    h ^= x.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+/**
+ * Номер варианта оформления точки: детерминированно по id и локации, без повторов внутри сети
+ * (если вариант занят другой точкой, берётся следующий свободный).
+ */
+export function pickLook(stores: Pick<Store, 'id' | 'look'>[], id: string, locationId: string): number {
+  const used = new Set(stores.filter((x) => x.id !== id && typeof x.look === 'number').map((x) => x.look));
+  const start = hashStr(`${locationId}:${id}`) % LOOK_VARIANTS;
+  for (let i = 0; i < LOOK_VARIANTS; i++) {
+    const v = (start + i) % LOOK_VARIANTS;
+    if (!used.has(v)) return v;
+  }
+  return start;
+}
+
 function newStore(s: GameState, locationId: string, name: string, format: Store['format'], initialCash: Kopecks): Store {
   const loc = LOCATION_MAP[locationId]!;
+  const id = `S${++s.seq.store}`;
   return {
-    id: `S${++s.seq.store}`,
+    id,
     name,
     district: `${loc.district}, ${loc.name}`,
     locationId,
@@ -648,7 +686,7 @@ function newStore(s: GameState, locationId: string, name: string, format: Store[
     cash: initialCash,
     inventory: {},
     assortment: [],
-    staff: { cashier: 0, consultant: 0, stockkeeper: 0 },
+    staff: { cashier: 0, consultant: 0, stockkeeper: 0, buyer: 0 },
     satisfaction: 70,
     marketingUntilDay: 0,
     trafficFactor: loc.traffic,
@@ -656,6 +694,9 @@ function newStore(s: GameState, locationId: string, name: string, format: Store[
     hourServed: 0,
     hourIndex: -1,
     counters: {},
+    look: pickLook(s.stores, id, locationId),
+    buyer: defaultBuyerConfig(),
+    buyerState: {},
   };
 }
 
@@ -925,7 +966,7 @@ export function smartRestock(s: GameState, st: Store, ctx: TickContext): void {
   const target = Math.floor((capacityOf(st) * 0.85) / st.assortment.length);
   const covered = new Set(s.rules.filter((r) => r.enabled && r.storeId === st.id).map((r) => r.productId));
   const needs = st.assortment
-    .filter((pid) => !covered.has(pid) && isProductUnlocked(s, pid) && stockQty(st, pid) < target * 0.4)
+    .filter((pid) => !covered.has(pid) && !buyerCovers(s, st, pid) && isProductUnlocked(s, pid) && stockQty(st, pid) < target * 0.4)
     .map((pid) => ({ productId: pid, qty: target - stockQty(st, pid) }))
     .filter((x) => x.qty > 0);
   if (!needs.length) return;
@@ -1087,6 +1128,7 @@ function startDay(s: GameState, ctx: TickContext): void {
   s.dailyAvail[s.day] = avail;
   for (const st of s.stores) counters(st, s.day);
   runAllRules(s, ctx);
+  runAllBuyers(s, ctx);
   if (ctx.autoSupply) for (const st of s.stores) smartRestock(s, st, ctx);
 }
 
@@ -1128,7 +1170,10 @@ function simulateMinute(s: GameState, ctx: TickContext): void {
     const n = poisson(s, lambda);
     for (let i = 0; i < n; i++) customerVisit(s, st, ctx);
   }
-  if (s.minute % 60 === 0) runAllRules(s, ctx);
+  if (s.minute % 60 === 0) {
+    runAllRules(s, ctx);
+    runAllBuyers(s, ctx);
+  }
   if (ctx.autoSupply && s.minute % 120 === 0) for (const st of s.stores) smartRestock(s, st, ctx);
 }
 
@@ -1172,9 +1217,10 @@ export function createInitialState(seed = Math.floor(Math.random() * 2 ** 31)): 
     demand: {},
     operations: [],
     automationLog: [],
+    buyerLog: [],
     demandLog: [],
     events: [],
-    seq: { op: 0, auto: 0, demand: 0, event: 0, store: 0, rule: 0, customer: 0 },
+    seq: { op: 0, auto: 0, demand: 0, event: 0, store: 0, rule: 0, customer: 0, buyer: 0 },
     processedRequests: [],
     totals: { customersServed: 0, revenue: 0 },
     stageHistory: [{ stage: 1, day: 1 }],
@@ -1208,6 +1254,58 @@ export function createInitialState(seed = Math.floor(Math.random() * 2 ** 31)): 
   pushEvent(s, { storeId: st.id, kind: 'info', text: 'Добро пожаловать! Ваш ларёк открыт. Стартовая поставка уже на полках.' });
   startDay(s, { source: 'realtime' });
   return s;
+}
+
+// ───────────────────────── Миграция сохранений ─────────────────────────
+
+/**
+ * Приводит загруженное сохранение к текущей версии. Идемпотентна: повторный запуск ничего не меняет.
+ * Формат точек (Store.format) не трогается: магазин остаётся магазином, сеть — сетью, независимо от этапа.
+ * Возвращает true, если что-то было дополнено.
+ */
+export function migrateState(s: GameState): boolean {
+  let changed = false;
+  if (!Array.isArray(s.buyerLog)) {
+    s.buyerLog = [];
+    changed = true;
+  }
+  if (typeof s.seq.buyer !== 'number') {
+    s.seq.buyer = s.buyerLog.length ? s.buyerLog[s.buyerLog.length - 1]!.seq : 0;
+    changed = true;
+  }
+  for (const st of s.stores) {
+    for (const r of Object.keys(STAFF) as StaffRole[]) {
+      if (typeof st.staff[r] !== 'number') {
+        st.staff[r] = 0;
+        changed = true;
+      }
+    }
+    if (!st.buyer || typeof st.buyer !== 'object') {
+      st.buyer = defaultBuyerConfig();
+      changed = true;
+    } else {
+      const d = defaultBuyerConfig();
+      for (const k of Object.keys(d) as (keyof typeof d)[]) {
+        if (st.buyer[k] === undefined) {
+          (st.buyer as unknown as Record<string, unknown>)[k] = d[k];
+          changed = true;
+        }
+      }
+    }
+    if (!st.buyerState || typeof st.buyerState !== 'object') {
+      st.buyerState = {};
+      changed = true;
+    }
+    if (typeof st.look !== 'number') {
+      st.look = pickLook(s.stores, st.id, st.locationId);
+      changed = true;
+    }
+  }
+  if (s.version !== SAVE_VERSION) {
+    s.version = SAVE_VERSION;
+    changed = true;
+  }
+  return changed;
 }
 
 export function unlockedCategories(s: GameState) {

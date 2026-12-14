@@ -1,5 +1,6 @@
 // Полноэкранная игровая оболочка: мир магазина на весь экран и слои интерфейса поверх него.
-// Слои: мир → HUD → цель/лента → dock → панели разделов → уведомления → обучение → окна.
+// Слои: мир → HUD → цель → dock → окно раздела → уведомления → обучение → модальные окна.
+// Окно раздела и лента событий не резервируют место: мир всегда занимает весь экран.
 import { useEffect, useMemo, useState } from 'react';
 import { getStore } from '../../engine/game';
 import { game, useGame } from '../../state/gameStore';
@@ -10,10 +11,11 @@ import { World, type Insets } from '../world/World';
 import { DOCK, Dock, openDockItem } from './Dock';
 import { GoalTracker, StageBanner } from './GoalTracker';
 import { Hud } from './Hud';
-import { NotificationsLayer } from './Notifications';
-import { DayReceipt, MoreSheet, SettingsPopover, StoresMenu, Ticker } from './Overlays';
+import { NotificationsLayer } from './GameNotifications';
+import { EventsFeed } from './EventsFeed';
+import { DayReceipt, MoreSheet, SettingsPopover, StoresMenu } from './Overlays';
 import { PANELS, PanelHost } from './PanelHost';
-import { TutorialLayer } from './Tutorial';
+import { TutorialLayer } from './GameTutorialLayer';
 
 /** Размер окна для раскладки слоёв (значения совпадают с медиазапросами в styles.css). */
 function useViewport(): { w: number; h: number } {
@@ -30,20 +32,19 @@ function useViewport(): { w: number; h: number } {
   return v;
 }
 
-/** Какая часть мира перекрыта HUD, целью, лентой и dock — камера сцены вписывает здание в оставшееся место. */
-function worldInsets(w: number, drawerOpen: boolean): Insets {
+/** Какая часть мира перекрыта HUD, целью и dock — камера сцены вписывает здание в оставшееся место.
+ *  Окна разделов и лента событий открываются поверх мира и не уменьшают его. */
+function worldInsets(w: number): Insets {
   const mobile = w <= 899;
   const gap = mobile ? 8 : 12;
   const hudH = mobile ? 92 : 64;
   const dockH = mobile ? 60 : 72;
   const goalW = w <= 1100 ? 252 : 288;
-  const showGoal = !mobile && !(drawerOpen && w < 1440);
-  const showTicker = !drawerOpen && w >= 1440;
   return {
     top: hudH + gap + (mobile ? 44 : 4),
     bottom: mobile ? dockH + 4 : dockH + gap * 2,
-    left: showGoal ? goalW + gap * 2 : 0,
-    right: showTicker ? 300 + gap * 2 : 0,
+    left: mobile ? 0 : goalW + gap * 2,
+    right: 0,
   };
 }
 
@@ -92,8 +93,8 @@ export function GameShell() {
   const s = useGame();
   const { screen, storeId, simOpen } = useUi();
   const { w } = useViewport();
-  const drawerOpen = screen !== null;
-  const ins = worldInsets(w, drawerOpen);
+  const panelOpen = screen !== null;
+  const ins = worldInsets(w);
   const insets = useMemo(() => ins, [ins.top, ins.right, ins.bottom, ins.left]); // eslint-disable-line react-hooks/exhaustive-deps
   useHotkeys();
 
@@ -105,19 +106,19 @@ export function GameShell() {
   }, [screen]);
 
   return (
-    <div className={`game${drawerOpen ? ' drawer-open' : ''}${w < 1440 ? ' no-ticker' : ''}`}>
+    <div className={`game${panelOpen ? ' panel-open' : ''}`}>
       <div className="world">
         <World insets={insets} />
       </div>
       <Hud />
       <GoalTracker />
-      <Ticker />
       <Dock />
       <PanelHost />
       {game.loadError && <div className="alert err app-alert">{game.loadError}</div>}
       <DayReceipt />
       <NotificationsLayer />
       <StoresMenu />
+      <EventsFeed />
       <SettingsPopover />
       <MoreSheet />
       <TutorialLayer />

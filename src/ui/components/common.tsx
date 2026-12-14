@@ -131,8 +131,8 @@ export function Seg<T extends string | number>({ value, options, onChange }: { v
   );
 }
 
-export function Toggle({ on, onChange, title }: { on: boolean; onChange: (v: boolean) => void; title?: string }) {
-  return <button type="button" className={`toggle ${on ? 'on' : ''}`} onClick={() => onChange(!on)} title={title} aria-pressed={on} />;
+export function Toggle({ on, onChange, title, label }: { on: boolean; onChange: (v: boolean) => void; title?: string; label?: string }) {
+  return <button type="button" className={`toggle ${on ? 'on' : ''}`} onClick={() => onChange(!on)} title={title} aria-label={label ?? title} aria-pressed={on} />;
 }
 
 export function Progress({ value, max }: { value: number; max: number }) {

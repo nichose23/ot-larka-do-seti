@@ -19,6 +19,7 @@ export const STAFF_ICON: Record<StaffRole, IconName> = {
   cashier: 'cash',
   consultant: 'user',
   stockkeeper: 'box',
+  buyer: 'cart',
 };
 
 export const LOCATION_ICON: IconName = 'pin';

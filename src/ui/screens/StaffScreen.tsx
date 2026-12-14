@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { FORMATS, STAFF } from '../../engine/catalog';
 import { dailyFixedCosts, fireStaff, getStore, hireStaff } from '../../engine/game';
 import { stageGoal } from '../../engine/progression';
@@ -9,6 +9,7 @@ import { Card, Kpi, Modal, PageHeader } from '../components/common';
 import { STAFF_ICON } from '../components/entityIcons';
 import { Icon } from '../components/Icon';
 import { ui, useUi } from '../uiStore';
+import { BuyerSettings } from './BuyerSettings';
 import './StaffScreen.css';
 
 const ROLES = Object.keys(STAFF) as StaffRole[];
@@ -28,10 +29,18 @@ function peopleWord(n: number): string {
 
 export function StaffScreen() {
   const s = useGame();
-  const { storeId } = useUi();
+  const { storeId, staffPreset } = useUi();
   const store = getStore(s, storeId) ?? s.stores[0]!;
   const f = FORMATS[store.format];
   const limit = f.staffLimit;
+  const buyerRef = useRef<HTMLDivElement>(null);
+  // «Настроить закупщика» из поставок, автозаказа или уведомления: окно прокручивается к настройкам
+  useEffect(() => {
+    if (staffPreset?.focus !== 'buyer') return undefined;
+    const t = setTimeout(() => buyerRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 60);
+    return () => clearTimeout(t);
+  }, [staffPreset?.token]); // eslint-disable-line react-hooks/exhaustive-deps
+  const toBuyer = () => buyerRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });
   const locked = limit === 0;
   const fixed = dailyFixedCosts(store);
   const total = staffTotal(store);
@@ -61,7 +70,7 @@ export function StaffScreen() {
   return (
     <div className="col gap-lg">
       <PageHeader icon="users" kicker={store.name} title="Персонал">
-        Сотрудники ускоряют кассу, поднимают средний чек и расширяют склад. Найм оплачивается из кассы магазина сразу, зарплата списывается при закрытии дня.
+        Сотрудники ускоряют кассу, поднимают средний чек, расширяют склад и сами заказывают товар. Найм оплачивается из кассы магазина сразу, зарплата списывается при закрытии дня.
       </PageHeader>
 
       {locked && (
@@ -127,7 +136,8 @@ export function StaffScreen() {
         {ROLES.map((role) => {
           const def = STAFF[role];
           const n = store.staff[role];
-          const full = !locked && n >= limit;
+          const roleLimit = Math.min(limit, def.maxPerStore ?? limit);
+          const full = !locked && n >= roleLimit;
           const short = def.hireCost - store.cash;
           const noMoney = !locked && !full && short > 0;
           return (
@@ -139,7 +149,7 @@ export function StaffScreen() {
                 <div className="grow">
                   <div className="row between wrap">
                     <h3>{def.name}</h3>
-                    {!locked && <span className={`badge ${n > 0 ? 'ok' : ''}`}>нанято {n} из {limit}</span>}
+                    {!locked && <span className={`badge ${n > 0 ? 'ok' : ''}`}>нанято {n} из {roleLimit}</span>}
                   </div>
                   <div className="small muted">{def.effect}</div>
                 </div>
@@ -172,8 +182,18 @@ export function StaffScreen() {
                       <Icon name="minus" size={16} />
                       Уволить
                     </button>
+                    {role === 'buyer' && (
+                      <button className="btn sm" onClick={toBuyer}>
+                        <Icon name="settings" size={16} />
+                        Настроить
+                      </button>
+                    )}
                   </div>
-                  {full && <span className="small muted">Достигнут лимит: в формате «{f.name}» — до {limit} на роль.</span>}
+                  {full && (
+                    <span className="small muted">
+                      {roleLimit === 1 ? 'В точке нужен только один такой сотрудник.' : `Достигнут лимит: в формате «${f.name}» — до ${limit} на роль.`}
+                    </span>
+                  )}
                   {noMoney && (
                     <div className="row wrap small">
                       <span className="neg">Не хватает {fmtMoney(short)} в кассе магазина.</span>
@@ -188,6 +208,10 @@ export function StaffScreen() {
             </section>
           );
         })}
+      </div>
+
+      <div ref={buyerRef} className="buyer-anchor">
+        <BuyerSettings onHire={() => hire('buyer')} />
       </div>
 
       {s.stores.length > 1 && <NetworkStaff />}

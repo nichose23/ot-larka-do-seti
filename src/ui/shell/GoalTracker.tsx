@@ -175,7 +175,7 @@ function restockInfo(s: GameState, storeId: string): { lastManualAbs: number | n
     const op = ops[i]!;
     if (op.type !== 'purchase') continue;
     restockIdx.any[op.storeId] = op.seq;
-    if (op.source === 'player' || op.source === 'automation') restockIdx.manual[op.storeId] = op.day * 1440 + op.minute;
+    if (op.source === 'player' || op.source === 'automation' || op.source === 'buyer') restockIdx.manual[op.storeId] = op.day * 1440 + op.minute;
   }
   restockIdx.upTo = ops.length;
   return { lastManualAbs: restockIdx.manual[storeId] ?? null, lastAnySeq: restockIdx.any[storeId] ?? 0 };

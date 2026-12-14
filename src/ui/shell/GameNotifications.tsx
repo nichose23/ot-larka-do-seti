@@ -3,7 +3,7 @@
 import { useEffect } from 'react';
 import { Icon } from '../components/Icon';
 import { ui, useUi } from '../uiStore';
-import { notifications, notifTime, useNotifications, useUnreadCount, type Notif, type NotifAction } from './notifications';
+import { notifications, notifTime, useNotifications, useUnreadCount, type Notif, type NotifAction } from './notificationStore';
 import './notifications.css';
 
 export { useUnreadCount };

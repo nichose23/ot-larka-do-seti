@@ -13,6 +13,7 @@ import { ui, useUi } from '../uiStore';
 const SOURCE_NAMES: Record<OpSource, string> = {
   player: 'Игрок',
   automation: 'Автоматизация',
+  buyer: 'Закупщик',
   simulation: 'Симуляция',
   system: 'Система',
   customer: 'Покупатель',

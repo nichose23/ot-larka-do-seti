@@ -7,6 +7,7 @@ import { ProductShape } from '../components/ProductIcon';
 import { ui } from '../uiStore';
 import { shelfPlan, type Layout, type Pt, type SlotGeom } from './layouts';
 import { activateKeys, useWorld, Zone } from './parts';
+import { storeLook } from './storeLooks';
 
 export function packsFor(qty: number): number {
   return qty >= 20 ? 3 : qty >= 6 ? 2 : qty >= 1 ? 1 : 0;
@@ -160,6 +161,8 @@ export function Shelves({ s, store, layout }: { s: GameState; store: Store; layo
   const maxY = Math.max(...layout.slots.map((g) => g.y + g.h));
   const racks = [...new Set(layout.slots.map((g) => g.rack))];
   const kiosk = layout.kind === 'kiosk';
+  // цвета и материал стеллажей — из визуального профиля точки
+  const { p } = storeLook(store);
   const autoSet = new Set(s.rules.filter((r) => r.storeId === store.id && r.enabled).map((r) => r.productId));
 
   return (
@@ -183,20 +186,21 @@ export function Shelves({ s, store, layout }: { s: GameState; store: Store; layo
             <g key={r}>
               {!kiosk && (
                 <g>
-                  <rect x={x0 - 6} y={y0 - 6} width={x1 - x0 + 12} height={718 - y0 + 6} fill="#ddd2bd" />
-                  <rect x={x0 - 8} y={y0 - 26} width={x1 - x0 + 16} height={22} rx={3} fill="#3b4b55" />
+                  <rect x={x0 - 6} y={y0 - 6} width={x1 - x0 + 12} height={718 - y0 + 6} fill={p.rack} />
+                  <rect x={x0 - 8} y={y0 - 26} width={x1 - x0 + 16} height={22} rx={3} fill={p.rackHead} />
                   {cat && (
                     <text x={(x0 + x1) / 2} y={y0 - 10.5} textAnchor="middle" fontSize={12} fontWeight={700} fill="#f3ead8">
                       {cat.length > 18 ? `${cat.slice(0, 17)}…` : cat}
                     </text>
                   )}
-                  <rect x={x0 - 10} y={y0 - 6} width={6} height={718 - y0 + 6} fill="#7f878e" />
-                  <rect x={x1 + 4} y={y0 - 6} width={6} height={718 - y0 + 6} fill="#7f878e" />
-                  <rect x={x0 - 10} y={702} width={x1 - x0 + 20} height={16} fill="#6f777e" />
+                  <rect x={x0 - 10} y={y0 - 6} width={6} height={718 - y0 + 6} fill={p.rackPost} />
+                  <rect x={x1 + 4} y={y0 - 6} width={6} height={718 - y0 + 6} fill={p.rackPost} />
+                  <rect x={x0 - 10} y={702} width={x1 - x0 + 20} height={16} fill={p.rackPost} />
+                  <rect x={x0 - 10} y={702} width={x1 - x0 + 20} height={16} fill="#000" opacity={0.12} />
                 </g>
               )}
               {rows.map((y) => (
-                <rect key={y} x={x0 - (kiosk ? 2 : 4)} y={y - 4} width={x1 - x0 + (kiosk ? 4 : 8)} height={5} fill={kiosk ? '#a77a4a' : '#8c949b'} />
+                <rect key={y} x={x0 - (kiosk ? 2 : 4)} y={y - 4} width={x1 - x0 + (kiosk ? 4 : 8)} height={5} fill={kiosk ? p.wood : p.rackBoard} />
               ))}
             </g>
           );

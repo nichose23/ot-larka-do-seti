@@ -544,7 +544,7 @@ function StoresTable() {
             {s.stores.map((st) => {
               const m = metrics.get(st.id);
               const f = dailyFixedCosts(st);
-              const staff = st.staff.cashier + st.staff.consultant + st.staff.stockkeeper;
+              const staff = (Object.keys(STAFF) as StaffRole[]).reduce((a, r) => a + (st.staff[r] ?? 0), 0);
               return (
                 <tr
                   key={st.id}

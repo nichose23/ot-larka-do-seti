@@ -20,6 +20,7 @@ export type NotifAction =
   | { type: 'buy'; label: string; storeId: string; productId: string }
   | { type: 'automation'; label: string; storeId: string; productId?: string }
   | { type: 'finance'; label: string; storeId?: string }
+  | { type: 'staff'; label: string; storeId: string }
   | { type: 'growth'; label: string };
 
 export interface Notif {
@@ -330,7 +331,7 @@ class NotificationCenter {
   }
 
   private isCondition(key: string): boolean {
-    return /^(out|outmany|low|lowmany|cash|ready|afail):/.test(key);
+    return /^(out|outmany|low|lowmany|cash|ready|afail|bfail):/.test(key);
   }
 
   // ─── Кэши ───
@@ -401,7 +402,7 @@ class NotificationCenter {
 
     // Условия, которые ушли
     for (const n of [...this.map.values()]) {
-      if (!this.isCondition(n.key) || n.key.startsWith('afail:')) continue;
+      if (!this.isCondition(n.key) || /^(afail|bfail):/.test(n.key)) continue;
       if (desiredKeys.has(n.key) || n.resolved) continue;
       if (absorbed.has(n.key)) {
         // Условие держится, но показано в объединённой карточке — убираем без пометки «решено»
@@ -413,6 +414,7 @@ class NotificationCenter {
       changed = true;
     }
     if (this.checkAutomationFailures(s)) changed = true;
+    if (this.checkBuyerFailures(s)) changed = true;
 
     if (this.ingestEvents(s, true, this.lastEventId)) changed = true;
     if (this.closingSoon(s)) changed = true;
@@ -710,6 +712,72 @@ class NotificationCenter {
         }
         return this.upsertEvent(d, at, live, true) || changed;
       }
+      case 'buyer': {
+        const storeId = e.storeId ?? s.stores[0]?.id ?? 'S1';
+        const settings: NotifAction = { type: 'staff', label: 'Настроить закупщика', storeId };
+        if (e.code === 'disabled') {
+          const changed = this.resolveBuyerFails(storeId);
+          return (
+            this.upsertEvent(
+              { key: `buyer-off:${storeId}`, kind: 'info', icon: 'cart', title: 'Для этой точки закупщик отключён', body: e.text, storeId, actionable: false, actions: [settings] },
+              at,
+              live,
+              true,
+            ) || changed
+          );
+        }
+        if (e.code === 'enabled') {
+          const off = this.map.get(`buyer-off:${storeId}`);
+          if (!off || off.resolved) return false;
+          this.resolve(off);
+          return true;
+        }
+        // Успешные заказы одной точки за день — одна карточка, всплывает только первая
+        const changed = this.resolveBuyerFails(storeId);
+        const key = `buyer:${storeId}:${e.day}`;
+        const cur = this.map.get(key);
+        const count = (this.autoCount.get(key) ?? 0) + 1;
+        this.autoCount.set(key, count);
+        const short = e.text.replace(/^[^:]+:\s*/, '');
+        const list = [...(cur?.list ?? []), short].slice(-20);
+        const title = count === 1 ? 'Закупщик оформил заказ' : `Закупщик: ${count} ${plural(count, 'заказ', 'заказа', 'заказов')} за день`;
+        if (cur && !cur.resolved) {
+          cur.title = title;
+          cur.body = e.text;
+          cur.list = count > 1 ? list : undefined;
+          cur.ord = ++this.ordSeq;
+          return true;
+        }
+        return this.upsertEvent({ key, kind: 'success', icon: 'cart', title, body: e.text, storeId, actionable: false, actions: [settings] }, at, live, true) || changed;
+      }
+      case 'buyer_fail': {
+        const storeId = e.storeId ?? s.stores[0]?.id ?? 'S1';
+        const code = e.code ?? 'error';
+        const settings: NotifAction = { type: 'staff', label: code === 'nostaff' ? 'Нанять закупщика' : 'Настроить закупщика', storeId };
+        const TITLES: Record<string, string> = {
+          money: 'Закупщику не хватает денег',
+          space: 'На складе нет места для следующей партии',
+          nostaff: 'Закупщик остановлен: сотрудник не нанят',
+          minorder: 'Заказ закупщика меньше минимального',
+          supplier: 'Поставщик закупщика не возит товар',
+        };
+        const actions: NotifAction[] = code === 'money' ? [{ type: 'finance', label: 'Финансы', storeId }, settings] : [settings];
+        return this.upsertEvent(
+          {
+            key: `bfail:${storeId}:${code}`,
+            kind: code === 'money' || code === 'error' ? 'danger' : 'warn',
+            icon: 'cart',
+            title: TITLES[code] ?? 'Закупщик не смог оформить заказ',
+            body: e.text,
+            storeId,
+            actionable: true,
+            actions,
+          },
+          at,
+          live,
+          true,
+        );
+      }
       case 'stage':
         return this.upsertEvent(
           { key: `ev:${e.id}`, kind: 'success', icon: 'rocket', title: 'Новый этап', body: e.text, actionable: false, actions: [{ type: 'growth', label: 'Развитие' }] },
@@ -777,6 +845,34 @@ class NotificationCenter {
         this.resolve(n);
         changed = true;
       }
+    }
+    return changed;
+  }
+
+  /** Проблема закупщика решена: закупщик снова нанят, отключён для точки или точки больше нет. */
+  private checkBuyerFailures(s: GameState): boolean {
+    let changed = false;
+    for (const n of [...this.map.values()]) {
+      if (!n.key.startsWith('bfail:') || n.resolved) continue;
+      const [, storeId, code] = n.key.split(':');
+      const st = s.stores.find((x) => x.id === storeId);
+      const hired = !!st && (st.staff.buyer ?? 0) > 0;
+      const gone = !st || !st.buyer.enabled || (code === 'nostaff' ? hired : !hired);
+      if (gone) {
+        this.resolve(n);
+        changed = true;
+      }
+    }
+    return changed;
+  }
+
+  /** Закупщик снова смог заказать или был отключён: прошлые отказы по точке больше не требуют действия. */
+  private resolveBuyerFails(storeId: string | undefined): boolean {
+    let changed = false;
+    for (const n of [...this.map.values()]) {
+      if (n.resolved || !n.key.startsWith(`bfail:${storeId}:`)) continue;
+      this.resolve(n);
+      changed = true;
     }
     return changed;
   }
@@ -905,6 +1001,9 @@ export function runNotifAction(a: NotifAction): void {
     case 'finance':
       if (a.storeId) ui.setStore(a.storeId);
       ui.go('finance');
+      break;
+    case 'staff':
+      ui.openStaff({ storeId: a.storeId, focus: 'buyer' });
       break;
     case 'growth':
       ui.openGrowth({});

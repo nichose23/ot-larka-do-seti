@@ -61,3 +61,7 @@
 .stage-banner .stage-icon {
   width: 48px; height: 48px; border-radius: 50%; margin: 0 auto 10px; display: grid; place-items: center; background: var(--pos-soft); color: var(--pos);
 }
+/* На телефоне окно раздела занимает весь экран, а полоска обучения лежит внизу — оставляем под неё место */
+@media (max-width: 899px) {
+  .game:has(.tut-compact) .win-body { padding-bottom: 76px; }
+}

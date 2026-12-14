@@ -4,7 +4,7 @@ import { game, useGame } from '../../state/gameStore';
 import { ui, useUi } from '../uiStore';
 import { Icon } from '../components/Icon';
 import { CLOSE_MINUTE, OPEN_MINUTE } from '../../engine/catalog';
-import { TUT_TOTAL, firstPlayerPurchaseSeq, hasSaleAfter, tutorial, useTutorial, type TutStepId } from './tutorial.js';
+import { TUT_TOTAL, firstPlayerPurchaseSeq, hasSaleAfter, tutorial, useTutorial, type TutStepId } from './tutorialStore';
 import './guide.css';
 
 interface StepDef {
@@ -92,15 +92,13 @@ function clamp(v: number, min: number, max: number): number {
 }
 
 /** Позиция карточки: рядом с целью, не выходя за экран; без цели — внизу по центру над dock. */
-function placeCard(target: Box | null, cw: number, ch: number, drawerOpen: boolean): { left: number; top: number } {
+function placeCard(target: Box | null, cw: number, ch: number): { left: number; top: number } {
   const W = window.innerWidth;
   const H = window.innerHeight;
   const maxLeft = Math.max(MARGIN, W - cw - MARGIN);
   const maxTop = Math.max(MARGIN, H - ch - MARGIN);
   const bottomCenter = () => {
-    // При открытой панели справа (десктоп) карточка уходит влево, чтобы не закрывать панель
-    const left = drawerOpen && W > MOBILE_MAX ? MARGIN + 4 : (W - cw) / 2;
-    return { left: clamp(left, MARGIN, maxLeft), top: clamp(dockTop() - ch - GAP, MARGIN, maxTop) };
+    return { left: clamp((W - cw) / 2, MARGIN, maxLeft), top: clamp(dockTop() - ch - GAP, MARGIN, maxTop) };
   };
   if (!target) return bottomCenter();
   // Крупная цель (весь мир) — карточка поверх неё внизу
@@ -139,7 +137,6 @@ function TutorialCard({ step, id, completed }: { step: number; id: TutStepId; co
   const cardRef = useRef<HTMLDivElement>(null);
   const [target, setTarget] = useState<Box | null>(null);
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
-  const [mobile, setMobile] = useState(() => window.innerWidth <= MOBILE_MAX);
 
   // ── Автоматическое выполнение шагов по реальному состоянию игры ──
   const purchaseSeq = firstPlayerPurchaseSeq(s);
@@ -156,9 +153,10 @@ function TutorialCard({ step, id, completed }: { step: number; id: TutStepId; co
 
   // Шаг 2 при открытых Поставках: подсказка в карточке без подсветки dock
   const tradeOpen = id === 'purchase' && screen === 'trade';
-  const drawerOpen = screen !== null;
-  // На телефоне открытая панель занимает почти весь экран — карточка сворачивается в полоску сверху
-  const compact = mobile && drawerOpen;
+  const panelOpen = screen !== null;
+  // При открытом окне раздела карточка сворачивается в полоску и не закрывает окно:
+  // на десктопе — над окном поверх HUD, на телефоне (окно на весь экран) — внизу
+  const compact = panelOpen;
   const selectors = tradeOpen || compact ? [] : def.targets;
   const selKey = selectors.join('|');
 
@@ -168,12 +166,12 @@ function TutorialCard({ step, id, completed }: { step: number; id: TutStepId; co
     let raf = 0;
     const update = () => {
       const isMobile = window.innerWidth <= MOBILE_MAX;
-      setMobile((m) => (m === isMobile ? m : isMobile));
       const tg = selectors.length ? findTarget(selectors) : null;
       const card = cardRef.current;
       const cw = card ? card.offsetWidth : 360;
       const ch = card ? card.offsetHeight : 180;
-      const p = compact ? { left: clamp((window.innerWidth - cw) / 2, MARGIN, Math.max(MARGIN, window.innerWidth - cw - MARGIN)), top: 6 } : placeCard(tg, cw, ch, drawerOpen);
+      const midLeft = clamp((window.innerWidth - cw) / 2, MARGIN, Math.max(MARGIN, window.innerWidth - cw - MARGIN));
+      const p = compact ? { left: midLeft, top: isMobile ? Math.max(MARGIN, window.innerHeight - ch - 14) : 6 } : placeCard(tg, cw, ch);
       const prev = stateRef.current;
       if (!sameBox(prev.target, tg)) {
         prev.target = tg;
@@ -201,7 +199,7 @@ function TutorialCard({ step, id, completed }: { step: number; id: TutStepId; co
       ro?.disconnect();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selKey, compact, drawerOpen, step]);
+  }, [selKey, compact, step]);
 
   // ── Текст и действия шага ──
   let text = def.text;

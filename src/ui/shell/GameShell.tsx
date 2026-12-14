@@ -91,7 +91,7 @@ function useHotkeys(): void {
 
 export function GameShell() {
   const s = useGame();
-  const { screen, storeId, simOpen } = useUi();
+  const { screen, storeId, simOpen, overlay } = useUi();
   const { w } = useViewport();
   const panelOpen = screen !== null;
   const ins = worldInsets(w);
@@ -106,7 +106,9 @@ export function GameShell() {
   }, [screen]);
 
   return (
-    <div className={`game${panelOpen ? ' panel-open' : ''}`}>
+    // hud-pop: открыто окно HUD (уведомления, события, настройки, магазины) — HUD поднимается над подложкой окна,
+    // чтобы одним нажатием переключаться между «Уведомлениями» и «Событиями» или закрыть окно его же кнопкой
+    <div className={`game${panelOpen ? ' panel-open' : ''}${overlay && overlay !== 'more' ? ' hud-pop' : ''}`}>
       <div className="world">
         <World insets={insets} />
       </div>

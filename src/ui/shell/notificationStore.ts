@@ -1,6 +1,9 @@
 // Игровые уведомления: наблюдатель за состоянием движка, дедупликация по стабильным ключам и стор для HUD.
 // Источник правды — реальное состояние игры (game.state). Прочитанность и закрытые ключи хранятся в localStorage
 // отдельно от сохранения игры, с привязкой к createdAt текущей игры.
+// Уведомления не всплывают поверх мира: они копятся в центре уведомлений, который игрок открывает кнопкой в HUD.
+// После перезагрузки центр собирается заново из событий движка (последние 150 в сохранении) и текущих условий,
+// а непрочитанные остаются непрочитанными.
 import { useSyncExternalStore } from 'react';
 import { CLOSE_MINUTE, MAX_STORES, OPEN_MINUTE, PRODUCT_MAP } from '../../engine/catalog';
 import { availableSuppliers, deliveryFee, shortName, supplierUnitCost } from '../../engine/game';
@@ -46,23 +49,21 @@ export interface Notif {
 
 export interface NotifState {
   items: Notif[]; // без закрытых, новые первыми
-  popups: string[]; // ключи карточек во всплывающем стеке (не больше 3), новые последними
   unread: number;
 }
 
 // ───────────────────────── Константы ─────────────────────────
 
 const LS_PREFIX = 'ot-larka-do-seti:notifs:';
-const LS_LIMIT = 60;
+/** Версия формата отметок: 2 — события восстанавливаются в центре после перезагрузки с сохранённой прочитанностью. */
+const LS_VERSION = 2;
+const LS_LIMIT = 300; // отметки прочитанности: хватает на все события из сохранения (до 150) и условия
 const ITEMS_LIMIT = 60;
-const POPUP_LIMIT = 3;
-const POPUP_AUTOHIDE_MS = 6000;
 const THROTTLE_MS = 400;
 const RATE_WINDOW_DAYS = 2; // окно оценки скорости продаж: текущий день и 2 предыдущих
 const LOW_HOURS = 3; // предупреждать, если остатка хватит меньше чем на 3 часа торговли
 const LOW_MIN = 3; // минимальный порог низкого остатка, шт.
 const MERGE_OVER = 3; // больше 3 однотипных в магазине — одна карточка
-const POPUP_COOLDOWN_MIN = 90; // повторное наступление того же условия всплывает не чаще раза в 1,5 игровых часа
 const TRADING_HOURS = (CLOSE_MINUTE - OPEN_MINUTE) / 60;
 const CLOSING_SOON_MINUTE = CLOSE_MINUTE - 60;
 
@@ -145,7 +146,7 @@ interface Desired {
 }
 
 class NotificationCenter {
-  private state: NotifState = { items: [], popups: [], unread: 0 };
+  private state: NotifState = { items: [], unread: 0 };
   private listeners = new Set<() => void>();
 
   // Привязка к игре
@@ -159,8 +160,6 @@ class NotificationCenter {
   private dismissed = new Set<string>();
   private ordSeq = 0;
   private lastEventId = -1;
-  private lastPopupAbs = new Map<string, number>();
-  private popupTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
   // Кэш истории товара (была поставка или продажа) — инкрементальный проход по журналу
   private historyIdx = 0;
@@ -253,25 +252,13 @@ class NotificationCenter {
     this.dismissed.add(key);
     n.read = true;
     this.save(key, { r: 1, d: 1 });
-    this.removePopup(key);
     if (n.resolved || !this.isCondition(key)) this.map.delete(key);
     this.publish();
   }
 
-  /** Крестик на всплывающей карточке: скрыть карточку, запись остаётся в центре как прочитанная. */
-  closePopup(key: string): void {
-    const n = this.map.get(key);
-    if (n && !n.read) {
-      n.read = true;
-      this.save(key, { r: 1 });
-    }
-    this.removePopup(key);
-    this.publish();
-  }
-
-  /** Выполнить действие уведомления: отметить прочитанным, скрыть карточку, открыть нужную панель. */
+  /** Выполнить действие уведомления: отметить прочитанным и открыть нужную панель (центр при этом закрывается). */
   act(key: string, a: NotifAction): void {
-    this.closePopup(key);
+    this.markRead(key);
     runNotifAction(a);
   }
 
@@ -290,19 +277,16 @@ class NotificationCenter {
   private flushPersist(): void {
     const entries = Object.entries(this.persist).sort((a, b) => b[1].t - a[1].t);
     if (entries.length > LS_LIMIT) this.persist = Object.fromEntries(entries.slice(0, LS_LIMIT));
-    lsSet(this.lsKey, JSON.stringify({ lastEventId: this.lastEventId, items: this.persist }));
+    lsSet(this.lsKey, JSON.stringify({ v: LS_VERSION, lastEventId: this.lastEventId, items: this.persist }));
   }
 
   // ─── Сброс при новой игре ───
   private reset(s: GameState): void {
-    for (const t of this.popupTimers.values()) clearTimeout(t);
-    this.popupTimers.clear();
     this.gameRef = s;
     this.createdAt = s.createdAt;
     this.lsKey = `${LS_PREFIX}${s.createdAt}`;
     this.map.clear();
     this.dismissed.clear();
-    this.lastPopupAbs.clear();
     this.autoCount.clear();
     this.firstEval = true;
     this.history.clear();
@@ -310,24 +294,25 @@ class NotificationCenter {
     this.rates.clear();
     this.rateHours.clear();
     this.rateHour = -1;
-    this.state = { items: [], popups: [], unread: 0 };
+    this.state = { items: [], unread: 0 };
     this.persist = {};
-    let lastSeen = -1;
+    let tracked = false; // отметки уже ведутся в формате с восстановлением событий
     const raw = lsGet(this.lsKey);
     if (raw) {
       try {
-        const p = JSON.parse(raw) as { lastEventId?: number; items?: Record<string, PersistEntry> };
+        const p = JSON.parse(raw) as { v?: number; lastEventId?: number; items?: Record<string, PersistEntry> };
         if (p.items && typeof p.items === 'object') this.persist = p.items;
-        if (typeof p.lastEventId === 'number') lastSeen = p.lastEventId;
+        tracked = p.v === LS_VERSION;
       } catch {
         /* повреждённые данные — начинаем с чистого листа */
       }
     }
     for (const [k, e] of Object.entries(this.persist)) if (e.d) this.dismissed.add(k);
-    this.lastEventId = lastSeen;
+    this.lastEventId = -1;
     lsCleanupOther(this.lsKey);
-    // Первый запуск: старые события попадают в центр без всплывающих карточек
-    this.ingestEvents(s, false, lastSeen);
+    // Все события из сохранения возвращаются в центр. Прочитанность берётся из отметок; если отметок ещё нет
+    // (новая игра или сохранение до этой версии), прошлые события считаются прочитанными, чтобы не было лавины.
+    this.ingestEvents(s, tracked, -1);
   }
 
   private isCondition(key: string): boolean {
@@ -382,22 +367,23 @@ class NotificationCenter {
 
   // ─── Основной пересчёт ───
   evaluate(s: GameState): void {
-    if (s !== this.gameRef || s.createdAt !== this.createdAt) this.reset(s);
+    // После сброса (запуск, перезагрузка, новая игра) центр собран заново из событий — публикуем сразу
+    const fresh = s !== this.gameRef || s.createdAt !== this.createdAt;
+    if (fresh) this.reset(s);
     this.updateHistory(s);
     this.updateRates(s);
 
     const desired: Desired[] = [];
     const absorbed = new Set<string>(); // ключи, поглощённые объединённой карточкой (условие держится)
+    let changed = fresh;
 
     for (const st of s.stores) this.storeConditions(s, st, desired, absorbed);
     this.growthConditions(s, desired);
 
-    let changed = false;
-    const abs = s.day * 1440 + s.minute;
     const desiredKeys = new Set<string>();
     for (const d of desired) {
       desiredKeys.add(d.key);
-      if (this.upsert(d, s, abs, true)) changed = true;
+      if (this.upsert(d, s)) changed = true;
     }
 
     // Условия, которые ушли
@@ -407,7 +393,6 @@ class NotificationCenter {
       if (absorbed.has(n.key)) {
         // Условие держится, но показано в объединённой карточке — убираем без пометки «решено»
         this.map.delete(n.key);
-        this.removePopup(n.key);
       } else {
         this.resolve(n);
       }
@@ -435,16 +420,15 @@ class NotificationCenter {
 
   private resolve(n: Notif): void {
     n.resolved = true;
-    this.removePopup(n.key);
     this.dismissed.delete(n.key);
     this.forget(n.key);
   }
 
   /** Создать или обновить уведомление. Возвращает true, если что-то изменилось. */
-  private upsert(d: Desired, s: GameState, abs: number, condition: boolean): boolean {
+  private upsert(d: Desired, s: GameState): boolean {
     const cur = this.map.get(d.key);
     if (cur && !cur.resolved) {
-      // Условие держится — обновляем текст без повторного всплытия
+      // Условие держится — обновляем текст, запись остаётся на своём месте
       const same = cur.title === d.title && cur.body === d.body && cur.actions.length === d.actions.length && (cur.list?.join('|') ?? '') === (d.list?.join('|') ?? '');
       if (same) return false;
       cur.title = d.title;
@@ -455,9 +439,8 @@ class NotificationCenter {
       cur.icon = d.icon;
       return true;
     }
-    // Новое наступление условия
+    // Новое наступление условия: запись в центре, непрочитанная (если игрок не отмечал её раньше)
     const p = this.persist[d.key];
-    const wasDismissed = this.dismissed.has(d.key);
     const n: Notif = {
       ...d,
       day: s.day,
@@ -468,14 +451,6 @@ class NotificationCenter {
     };
     this.map.set(d.key, n);
     this.trim();
-    if (wasDismissed) return true; // закрыто игроком, пока условие держится (в т. ч. до перезагрузки)
-    if (condition && !n.read) {
-      const last = this.lastPopupAbs.get(d.key);
-      if (last === undefined || abs - last >= POPUP_COOLDOWN_MIN) {
-        this.lastPopupAbs.set(d.key, abs);
-        this.pushPopup(n);
-      }
-    }
     return true;
   }
 
@@ -486,7 +461,6 @@ class NotificationCenter {
     for (const v of victims) {
       if (this.map.size <= ITEMS_LIMIT) break;
       this.map.delete(v.key);
-      this.removePopup(v.key);
     }
   }
 
@@ -631,22 +605,23 @@ class NotificationCenter {
   }
 
   // ─── 3. Лента событий движка ───
-  private ingestEvents(s: GameState, live: boolean, lastSeen: number): boolean {
+  /** fresh=true — новые записи непрочитанные; false — прошлые события без отметок, сразу прочитанные. */
+  private ingestEvents(s: GameState, fresh: boolean, lastSeen: number): boolean {
     let changed = false;
-    const fresh = s.events.filter((e) => e.id > lastSeen);
-    if (!fresh.length) {
+    const list = s.events.filter((e) => e.id > lastSeen);
+    if (!list.length) {
       // Движок мог начать нумерацию заново (новая игра) — не застреваем
       const maxId = s.events.length ? s.events[s.events.length - 1]!.id : -1;
       if (maxId < this.lastEventId) this.lastEventId = maxId;
       return false;
     }
-    for (const e of fresh) if (this.ingestEvent(s, e, live)) changed = true;
-    this.lastEventId = fresh[fresh.length - 1]!.id;
+    for (const e of list) if (this.ingestEvent(s, e, fresh)) changed = true;
+    this.lastEventId = list[list.length - 1]!.id;
     this.flushPersist();
     return changed;
   }
 
-  private ingestEvent(s: GameState, e: GameEvent, live: boolean): boolean {
+  private ingestEvent(s: GameState, e: GameEvent, fresh: boolean): boolean {
     const st = e.storeId ? s.stores.find((x) => x.id === e.storeId) : undefined;
     const at = { day: e.day, minute: e.minute };
     switch (e.kind) {
@@ -674,8 +649,7 @@ class NotificationCenter {
             ],
           },
           at,
-          live,
-          true,
+          fresh,
         );
       }
       case 'automation': {
@@ -710,7 +684,7 @@ class NotificationCenter {
           cur.ord = ++this.ordSeq;
           return true;
         }
-        return this.upsertEvent(d, at, live, true) || changed;
+        return this.upsertEvent(d, at, fresh) || changed;
       }
       case 'buyer': {
         const storeId = e.storeId ?? s.stores[0]?.id ?? 'S1';
@@ -721,8 +695,7 @@ class NotificationCenter {
             this.upsertEvent(
               { key: `buyer-off:${storeId}`, kind: 'info', icon: 'cart', title: 'Для этой точки закупщик отключён', body: e.text, storeId, actionable: false, actions: [settings] },
               at,
-              live,
-              true,
+              fresh,
             ) || changed
           );
         }
@@ -732,7 +705,7 @@ class NotificationCenter {
           this.resolve(off);
           return true;
         }
-        // Успешные заказы одной точки за день — одна карточка, всплывает только первая
+        // Успешные заказы одной точки за день — одна карточка со списком
         const changed = this.resolveBuyerFails(storeId);
         const key = `buyer:${storeId}:${e.day}`;
         const cur = this.map.get(key);
@@ -748,7 +721,7 @@ class NotificationCenter {
           cur.ord = ++this.ordSeq;
           return true;
         }
-        return this.upsertEvent({ key, kind: 'success', icon: 'cart', title, body: e.text, storeId, actionable: false, actions: [settings] }, at, live, true) || changed;
+        return this.upsertEvent({ key, kind: 'success', icon: 'cart', title, body: e.text, storeId, actionable: false, actions: [settings] }, at, fresh) || changed;
       }
       case 'buyer_fail': {
         const storeId = e.storeId ?? s.stores[0]?.id ?? 'S1';
@@ -774,27 +747,24 @@ class NotificationCenter {
             actions,
           },
           at,
-          live,
-          true,
+          fresh,
         );
       }
       case 'stage':
         return this.upsertEvent(
           { key: `ev:${e.id}`, kind: 'success', icon: 'rocket', title: 'Новый этап', body: e.text, actionable: false, actions: [{ type: 'growth', label: 'Развитие' }] },
           at,
-          live,
-          true,
+          fresh,
         );
       case 'store':
-        return this.upsertEvent({ key: `ev:${e.id}`, kind: 'success', icon: 'rocket', title: 'Новая точка открыта', body: e.text, storeId: e.storeId, actionable: false, actions: [] }, at, live, true);
+        return this.upsertEvent({ key: `ev:${e.id}`, kind: 'success', icon: 'rocket', title: 'Новая точка открыта', body: e.text, storeId: e.storeId, actionable: false, actions: [] }, at, fresh);
       case 'day': {
         const m = /^День (\d+) закрыт\.?\s*/.exec(e.text);
         // Закрытие дня оболочка показывает «чеком дня» — здесь только запись в центре, прочитанная
         return this.upsertEvent(
           { key: `day:${e.day}`, kind: 'info', icon: 'check', title: `День ${m?.[1] ?? e.day} закрыт`, body: m ? e.text.slice(m[0].length) || e.text : e.text, actionable: false, actions: [] },
           at,
-          live,
-          false,
+          fresh,
           true,
         );
       }
@@ -802,16 +772,15 @@ class NotificationCenter {
         return this.upsertEvent(
           { key: `ev:${e.id}`, kind: 'warn', icon: 'wallet', title: 'Внимание: деньги', body: e.text, storeId: e.storeId, actionable: false, actions: [{ type: 'finance', label: 'Финансы', storeId: e.storeId }] },
           at,
-          live,
-          true,
+          fresh,
         );
       default:
         return false;
     }
   }
 
-  /** Добавить запись из события. popup=false — без всплывающей карточки; markRead — сразу прочитана. */
-  private upsertEvent(d: Desired, at: { day: number; minute: number }, live: boolean, popup: boolean, markRead = false): boolean {
+  /** Добавить запись из события. fresh=false или markRead — запись сразу прочитана. */
+  private upsertEvent(d: Desired, at: { day: number; minute: number }, fresh: boolean, markRead = false): boolean {
     const cur = this.map.get(d.key);
     if (cur && !cur.resolved) {
       cur.body = d.body;
@@ -822,15 +791,11 @@ class NotificationCenter {
     }
     if (this.dismissed.has(d.key) && !this.isCondition(d.key)) return false;
     const p = this.persist[d.key];
-    const n: Notif = { ...d, day: at.day, minute: at.minute, ord: ++this.ordSeq, read: markRead || !live || !!p?.r, resolved: false };
-    if (!live && !p?.r && !markRead) {
-      // Старые события при первом запуске — в центр как прочитанные
-      n.read = true;
-    }
+    const n: Notif = { ...d, day: at.day, minute: at.minute, ord: ++this.ordSeq, read: markRead || !fresh || !!p?.r, resolved: false };
+    // Прошлое событие без отметок засчитано прочитанным — запоминаем, чтобы после перезагрузки оно не стало новым
+    if (!fresh && !markRead && !p?.r) this.persist[d.key] = { ...p, r: 1, t: Date.now() };
     this.map.set(d.key, n);
     this.trim();
-    if (this.dismissed.has(d.key)) return true;
-    if (live && popup && !n.read) this.pushPopup(n);
     return true;
   }
 
@@ -894,55 +859,13 @@ class NotificationCenter {
       },
       { day: s.day, minute: s.minute },
       true,
-      true,
     );
-  }
-
-  // ─── Всплывающий стек ───
-  private pushPopup(n: Notif): void {
-    let popups = this.state.popups.filter((k) => k !== n.key);
-    popups.push(n.key);
-    while (popups.length > POPUP_LIMIT) {
-      // Вытесняем сначала самую старую информационную карточку, затем самую старую вообще
-      const idx = popups.findIndex((k) => {
-        const x = this.map.get(k);
-        return !x || x.kind === 'info' || x.kind === 'success';
-      });
-      const drop = popups[idx >= 0 && idx < popups.length - 1 ? idx : 0]!;
-      popups = popups.filter((k) => k !== drop);
-      this.clearPopupTimer(drop);
-    }
-    this.state = { ...this.state, popups };
-    if (n.kind === 'info' || n.kind === 'success') {
-      this.clearPopupTimer(n.key);
-      this.popupTimers.set(
-        n.key,
-        setTimeout(() => {
-          this.popupTimers.delete(n.key);
-          this.removePopup(n.key);
-          this.publish();
-        }, POPUP_AUTOHIDE_MS),
-      );
-    }
-  }
-
-  private clearPopupTimer(key: string): void {
-    const t = this.popupTimers.get(key);
-    if (t) clearTimeout(t);
-    this.popupTimers.delete(key);
-  }
-
-  private removePopup(key: string): void {
-    this.clearPopupTimer(key);
-    if (!this.state.popups.includes(key)) return;
-    this.state = { ...this.state, popups: this.state.popups.filter((k) => k !== key) };
   }
 
   private publish(): void {
     const items = [...this.map.values()].filter((n) => !this.dismissed.has(n.key)).sort((a, b) => b.ord - a.ord);
     const unread = items.reduce((a, n) => a + (!n.read && !n.resolved ? 1 : 0), 0);
-    const popups = this.state.popups.filter((k) => this.map.has(k) && !this.dismissed.has(k));
-    this.state = { items: items.map((n) => ({ ...n })), popups, unread };
+    this.state = { items: items.map((n) => ({ ...n })), unread };
     for (const l of this.listeners) l();
   }
 }

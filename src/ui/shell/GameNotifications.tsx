@@ -1,5 +1,6 @@
-// Игровые уведомления: колокольчик в HUD, всплывающие карточки и центр уведомлений.
-// Логика и стор — в notifications.ts; здесь только отображение.
+// Игровые уведомления: кнопка «Уведомления» в HUD и центр уведомлений.
+// Уведомления не всплывают поверх мира сами: центр открывается и закрывается только кнопкой (или Esc и клик мимо),
+// как лента «События». Логика и стор — в notificationStore.ts; здесь только отображение.
 import { useEffect } from 'react';
 import { Icon } from '../components/Icon';
 import { ui, useUi } from '../uiStore';
@@ -8,7 +9,7 @@ import './notifications.css';
 
 export { useUnreadCount };
 
-/** Кнопка уведомлений для HUD. */
+/** Кнопка «Уведомления» для HUD: колокольчик, подпись и счётчик непрочитанных. По умолчанию центр закрыт. */
 export function NotificationBell() {
   const count = useUnreadCount();
   const { overlay } = useUi();
@@ -17,16 +18,21 @@ export function NotificationBell() {
   return (
     <button
       type="button"
-      className={`hud-btn${open ? ' on' : ''}`}
+      className={`hud-btn hud-btn-text notif-btn${open ? ' on' : ''}`}
       data-tut="bell"
       aria-label={label}
-      title={label}
+      title={count > 0 ? `${label}. Открыть центр уведомлений` : 'Центр уведомлений'}
       aria-expanded={open}
       aria-haspopup="dialog"
       onClick={() => ui.setOverlay(open ? null : 'notifications')}
     >
-      <Icon name="bell" />
-      {count > 0 && <span className="count-badge">{count > 99 ? '99+' : count}</span>}
+      <Icon name="bell" size={18} />
+      <span className="hud-btn-label">Уведомления</span>
+      {count > 0 && (
+        <span className="count-badge" data-testid="notif-count" aria-hidden="true">
+          {count > 99 ? '99+' : count}
+        </span>
+      )}
     </button>
   );
 }
@@ -63,31 +69,9 @@ function NotifList({ n }: { n: Notif }) {
   );
 }
 
-function PopupCard({ n }: { n: Notif }) {
-  return (
-    <div className={`plate notif-card ${n.kind}`} role={n.kind === 'danger' ? 'alert' : 'status'}>
-      <div className="notif-top">
-        <span className="notif-ico">
-          <Icon name={n.icon} size={18} />
-        </span>
-        <div className="notif-main">
-          <div className="notif-title">{n.title}</div>
-          <div className="notif-body">{n.body}</div>
-          {n.key.startsWith('outmany:') || n.key.startsWith('lowmany:') ? <NotifList n={n} /> : null}
-          <div className="notif-meta">{notifTime(n)}</div>
-        </div>
-        <button type="button" className="icon-btn notif-x" aria-label="Закрыть уведомление" title="Закрыть" onClick={() => notifications.closePopup(n.key)}>
-          <Icon name="close" size={16} />
-        </button>
-      </div>
-      <Actions n={n} />
-    </div>
-  );
-}
-
 function CenterRow({ n }: { n: Notif }) {
   return (
-    <div className={`notif-row ${n.kind}${n.read ? '' : ' unread'}${n.resolved ? ' resolved' : ''}`} onMouseEnter={() => !n.read && notifications.markRead(n.key)}>
+    <div className={`notif-row ${n.kind}${n.read ? '' : ' unread'}${n.resolved ? ' resolved' : ''}`} onPointerEnter={() => !n.read && notifications.markRead(n.key)} onFocus={() => !n.read && notifications.markRead(n.key)}>
       <span className={`notif-ico ${n.kind}`}>
         <Icon name={n.resolved ? 'check' : n.icon} size={16} />
       </span>
@@ -113,7 +97,7 @@ function NotificationCenter() {
   return (
     <>
       <div className="click-catch" onClick={close} />
-      <div className="plate popover notif-center" role="dialog" aria-label="Уведомления">
+      <div className="plate popover notif-center" role="dialog" aria-label="Уведомления" data-testid="notif-center">
         <div className="popover-head">
           <h2>Уведомления</h2>
           <div className="notif-head-actions">
@@ -152,10 +136,9 @@ function NotificationCenter() {
   );
 }
 
-/** Монтируется один раз в оболочке: наблюдатель за игрой, стек карточек и центр уведомлений. */
+/** Монтируется один раз в оболочке: наблюдатель за игрой и центр уведомлений (только когда открыт кнопкой). */
 export function NotificationsLayer() {
   const { overlay } = useUi();
-  const { items, popups } = useNotifications();
   const open = overlay === 'notifications';
 
   useEffect(() => notifications.start(), []);
@@ -172,20 +155,5 @@ export function NotificationsLayer() {
     return () => window.removeEventListener('keydown', onKey);
   }, [open]);
 
-  const byKey = new Map(items.map((n) => [n.key, n]));
-  // Новые карточки сверху; при открытом центре стек не показываем — всё видно в списке
-  const cards = open ? [] : popups.map((k) => byKey.get(k)).filter((n): n is Notif => !!n).reverse();
-
-  return (
-    <>
-      {cards.length > 0 && (
-        <div className="notif-stack" aria-live="polite">
-          {cards.map((n) => (
-            <PopupCard key={n.key} n={n} />
-          ))}
-        </div>
-      )}
-      {open && <NotificationCenter />}
-    </>
-  );
+  return open ? <NotificationCenter /> : null;
 }

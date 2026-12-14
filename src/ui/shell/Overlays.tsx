@@ -174,7 +174,7 @@ export function SettingsPopover() {
               <div className="bold" id="pref-hide-receipt">
                 Скрывать итоги дня
               </div>
-              <div className="tiny dim">Не показывать всплывающий чек после завершения игрового дня</div>
+              <div className="tiny dim">Не показывать всплывающий чек после завершения игрового дня. Та же галочка есть в самом чеке</div>
             </div>
             <Toggle on={hideDayReceipt} onChange={(v) => uiPrefs.setHideDayReceipt(v)} label="Скрывать итоги дня" />
           </div>
@@ -259,12 +259,18 @@ export function MoreSheet() {
 }
 
 // ───── Чек закрытия дня ─────
+// «Скрывать итоги дня» — одна настройка uiPrefs.hideDayReceipt: галочку в чеке и переключатель в настройках
+// читают через usePrefs() и меняют через uiPrefs.setHideDayReceipt, своего состояния у чека нет.
+// Настройка решает только, всплывёт ли чек при закрытии следующего дня; уже открытый чек остаётся на экране,
+// чтобы игрок видел, что галочка поставлена. Расчёт итогов и события дня от настройки не зависят.
 export function DayReceipt() {
   const s = useGame();
   const { storeId } = useUi();
   const { hideDayReceipt } = usePrefs();
   const lastId = useRef<number | null>(null);
   const [day, setDay] = useState<number | null>(null);
+  // Игрок навёл курсор или коснулся чека: автозакрытие отменяется, чек закрывается кнопкой
+  const [hold, setHold] = useState(false);
   const created = s.createdAt;
   useEffect(() => {
     lastId.current = null;
@@ -284,13 +290,16 @@ export function DayReceipt() {
     // «Скрывать итоги дня»: чек не всплывает, итоги остаются в журнале, финансах и ленте событий
     if (!last || uiPrefs.get().hideDayReceipt) return;
     const m = /День (\d+)/.exec(last.text);
-    if (m) setDay(Number(m[1]));
+    if (m) {
+      setHold(false);
+      setDay(Number(m[1]));
+    }
   });
   useEffect(() => {
-    if (day === null) return undefined;
+    if (day === null || hold) return undefined;
     const t = setTimeout(() => setDay(null), game.speed >= 5 ? 6000 : 12000);
     return () => clearTimeout(t);
-  }, [day]);
+  }, [day, hold]);
   const opsLen = s.operations.length;
   const data = useMemo(() => {
     if (day === null) return null;
@@ -299,11 +308,11 @@ export function DayReceipt() {
     const lost = s.stores.reduce((a, st) => a + (st.counters[day]?.lostStockout ?? 0) + (st.counters[day]?.lostQueue ?? 0), 0);
     return { m, buyers, lost };
   }, [day, opsLen]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (day === null || !data || hideDayReceipt) return null;
+  if (day === null || !data) return null;
   const store = getStore(s, storeId) ?? s.stores[0]!;
   const { m } = data;
   return (
-    <div className="receipt" role="status" aria-live="polite">
+    <div className="receipt" role="status" aria-live="polite" data-testid="day-receipt" onPointerEnter={() => setHold(true)} onFocus={() => setHold(true)}>
       <h3>{s.stores.length > 1 ? 'СЕТЬ «КОПЕЕЧКА»' : store.name.toUpperCase()}</h3>
       <div className="rc-sub">Смена закрыта · день {day}</div>
       <div className="rc-line">
@@ -336,6 +345,11 @@ export function DayReceipt() {
         <span>{m.net >= 0 ? 'ПРИБЫЛЬ' : 'УБЫТОК'}</span>
         <span>{fmtMoney(m.net)}</span>
       </div>
+      <label className="rc-hide">
+        <input type="checkbox" checked={hideDayReceipt} onChange={(e) => uiPrefs.setHideDayReceipt(e.target.checked)} data-testid="receipt-hide" />
+        <span>Скрывать итоги дня</span>
+      </label>
+      {hideDayReceipt && <div className="rc-note">Итоги следующих дней не будут всплывать. Вернуть показ можно здесь или в настройках.</div>}
       <div className="rc-actions">
         <button type="button" className="btn sm" onClick={() => (setDay(null), ui.openJournal({ fromDay: day, toDay: day }))}>
           Журнал дня

@@ -1,50 +1,116 @@
-✅  light desktop Магазин            overflowX=0 contrastFails=0
-✅  light desktop Закупки и касса    overflowX=0 contrastFails=0
-✅  light desktop Товары и цены      overflowX=0 contrastFails=0
-✅  light desktop Финансы            overflowX=0 contrastFails=0
-✅  light desktop Журнал операций    overflowX=0 contrastFails=0
-✅  light desktop Автоматизация      overflowX=0 contrastFails=0
-✅  light desktop Аналитика и спрос  overflowX=0 contrastFails=0
-✅  light desktop Развитие           overflowX=0 contrastFails=0
-✅  light tablet  Магазин            overflowX=0 contrastFails=0
-✅  light tablet  Закупки и касса    overflowX=0 contrastFails=0
-✅  light tablet  Товары и цены      overflowX=0 contrastFails=0
-✅  light tablet  Финансы            overflowX=0 contrastFails=0
-✅  light tablet  Журнал операций    overflowX=0 contrastFails=0
-✅  light tablet  Автоматизация      overflowX=0 contrastFails=0
-✅  light tablet  Аналитика и спрос  overflowX=0 contrastFails=0
-✅  light tablet  Развитие           overflowX=0 contrastFails=0
-✅  light mobile  Магазин            overflowX=0 contrastFails=0
-✅  light mobile  Закупки и касса    overflowX=0 contrastFails=0
-✅  light mobile  Товары и цены      overflowX=0 contrastFails=0
-✅  light mobile  Финансы            overflowX=0 contrastFails=0
-✅  light mobile  Журнал операций    overflowX=0 contrastFails=0
-✅  light mobile  Автоматизация      overflowX=0 contrastFails=0
-✅  light mobile  Аналитика и спрос  overflowX=0 contrastFails=0
-✅  light mobile  Развитие           overflowX=0 contrastFails=0
-✅  dark  desktop Магазин            overflowX=0 contrastFails=0
-✅  dark  desktop Закупки и касса    overflowX=0 contrastFails=0
-✅  dark  desktop Товары и цены      overflowX=0 contrastFails=0
-✅  dark  desktop Финансы            overflowX=0 contrastFails=0
-✅  dark  desktop Журнал операций    overflowX=0 contrastFails=0
-✅  dark  desktop Автоматизация      overflowX=0 contrastFails=0
-✅  dark  desktop Аналитика и спрос  overflowX=0 contrastFails=0
-✅  dark  desktop Развитие           overflowX=0 contrastFails=0
-✅  dark  tablet  Магазин            overflowX=0 contrastFails=0
-✅  dark  tablet  Закупки и касса    overflowX=0 contrastFails=0
-✅  dark  tablet  Товары и цены      overflowX=0 contrastFails=0
-✅  dark  tablet  Финансы            overflowX=0 contrastFails=0
-✅  dark  tablet  Журнал операций    overflowX=0 contrastFails=0
-✅  dark  tablet  Автоматизация      overflowX=0 contrastFails=0
-✅  dark  tablet  Аналитика и спрос  overflowX=0 contrastFails=0
-✅  dark  tablet  Развитие           overflowX=0 contrastFails=0
-✅  dark  mobile  Магазин            overflowX=0 contrastFails=0
-✅  dark  mobile  Закупки и касса    overflowX=0 contrastFails=0
-✅  dark  mobile  Товары и цены      overflowX=0 contrastFails=0
-✅  dark  mobile  Финансы            overflowX=0 contrastFails=0
-✅  dark  mobile  Журнал операций    overflowX=0 contrastFails=0
-✅  dark  mobile  Автоматизация      overflowX=0 contrastFails=0
-✅  dark  mobile  Аналитика и спрос  overflowX=0 contrastFails=0
-✅  dark  mobile  Развитие           overflowX=0 contrastFails=0
+Визуальный аудит (scripts/ui-audit.mjs), 2026-12-14
 
-Итог: 48 проверок экранов, с замечаниями: 0
+✅  320x700         обучение             без замечаний
+✅  320x700         мир                  без замечаний
+✅  320x700         уведомления          без замечаний
+✅  320x700         Поставки             без замечаний
+✅  320x700         Склад                без замечаний
+✅  320x700         Финансы              без замечаний
+✅  320x700         Журнал               без замечаний
+✅  320x700         Автозаказ            без замечаний
+✅  320x700         Аналитика            без замечаний
+✅  320x700         Персонал             без замечаний
+✅  320x700         Развитие             без замечаний
+✅  320x700         лист «Ещё»           без замечаний
+✅  320x700         меню магазина        без замечаний
+✅  390x844         обучение             без замечаний
+✅  390x844         мир                  без замечаний
+✅  390x844         уведомления          без замечаний
+✅  390x844         Поставки             без замечаний
+✅  390x844         Склад                без замечаний
+✅  390x844         Финансы              без замечаний
+✅  390x844         Журнал               без замечаний
+✅  390x844         Автозаказ            без замечаний
+✅  390x844         Аналитика            без замечаний
+✅  390x844         Персонал             без замечаний
+✅  390x844         Развитие             без замечаний
+✅  390x844         лист «Ещё»           без замечаний
+✅  390x844         меню магазина        без замечаний
+✅  390x844-dark    обучение             без замечаний
+✅  390x844-dark    мир                  без замечаний
+✅  390x844-dark    уведомления          без замечаний
+✅  390x844-dark    Поставки             без замечаний
+✅  390x844-dark    Склад                без замечаний
+✅  390x844-dark    Финансы              без замечаний
+✅  390x844-dark    Журнал               без замечаний
+✅  390x844-dark    Автозаказ            без замечаний
+✅  390x844-dark    Аналитика            без замечаний
+✅  390x844-dark    Персонал             без замечаний
+✅  390x844-dark    Развитие             без замечаний
+✅  390x844-dark    лист «Ещё»           без замечаний
+✅  390x844-dark    меню магазина        без замечаний
+✅  768x1024        обучение             без замечаний
+✅  768x1024        мир                  без замечаний
+✅  768x1024        уведомления          без замечаний
+✅  768x1024        Поставки             без замечаний
+✅  768x1024        Склад                без замечаний
+✅  768x1024        Финансы              без замечаний
+✅  768x1024        Журнал               без замечаний
+✅  768x1024        Автозаказ            без замечаний
+✅  768x1024        Аналитика            без замечаний
+✅  768x1024        Персонал             без замечаний
+✅  768x1024        Развитие             без замечаний
+✅  768x1024        лист «Ещё»           без замечаний
+✅  768x1024        меню магазина        без замечаний
+✅  1024x768        обучение             без замечаний
+✅  1024x768        мир                  без замечаний
+✅  1024x768        уведомления          без замечаний
+✅  1024x768        Поставки             без замечаний
+✅  1024x768        Склад                без замечаний
+✅  1024x768        Финансы              без замечаний
+✅  1024x768        Журнал               без замечаний
+✅  1024x768        Автозаказ            без замечаний
+✅  1024x768        Аналитика            без замечаний
+✅  1024x768        Персонал             без замечаний
+✅  1024x768        Развитие             без замечаний
+✅  1024x768        меню магазина        без замечаний
+✅  1280x720        обучение             без замечаний
+✅  1280x720        мир                  без замечаний
+✅  1280x720        уведомления          без замечаний
+✅  1280x720        Поставки             без замечаний
+✅  1280x720        Склад                без замечаний
+✅  1280x720        Финансы              без замечаний
+✅  1280x720        Журнал               без замечаний
+✅  1280x720        Автозаказ            без замечаний
+✅  1280x720        Аналитика            без замечаний
+✅  1280x720        Персонал             без замечаний
+✅  1280x720        Развитие             без замечаний
+✅  1280x720        меню магазина        без замечаний
+✅  1440x900        обучение             без замечаний
+✅  1440x900        мир                  без замечаний
+✅  1440x900        уведомления          без замечаний
+✅  1440x900        Поставки             без замечаний
+✅  1440x900        Склад                без замечаний
+✅  1440x900        Финансы              без замечаний
+✅  1440x900        Журнал               без замечаний
+✅  1440x900        Автозаказ            без замечаний
+✅  1440x900        Аналитика            без замечаний
+✅  1440x900        Персонал             без замечаний
+✅  1440x900        Развитие             без замечаний
+✅  1440x900        меню магазина        без замечаний
+✅  1440x900-dark   обучение             без замечаний
+✅  1440x900-dark   мир                  без замечаний
+✅  1440x900-dark   уведомления          без замечаний
+✅  1440x900-dark   Поставки             без замечаний
+✅  1440x900-dark   Склад                без замечаний
+✅  1440x900-dark   Финансы              без замечаний
+✅  1440x900-dark   Журнал               без замечаний
+✅  1440x900-dark   Автозаказ            без замечаний
+✅  1440x900-dark   Аналитика            без замечаний
+✅  1440x900-dark   Персонал             без замечаний
+✅  1440x900-dark   Развитие             без замечаний
+✅  1440x900-dark   меню магазина        без замечаний
+✅  1920x1080       обучение             без замечаний
+✅  1920x1080       мир                  без замечаний
+✅  1920x1080       уведомления          без замечаний
+✅  1920x1080       Поставки             без замечаний
+✅  1920x1080       Склад                без замечаний
+✅  1920x1080       Финансы              без замечаний
+✅  1920x1080       Журнал               без замечаний
+✅  1920x1080       Автозаказ            без замечаний
+✅  1920x1080       Аналитика            без замечаний
+✅  1920x1080       Персонал             без замечаний
+✅  1920x1080       Развитие             без замечаний
+✅  1920x1080       меню магазина        без замечаний
+
+Итог: 112 проверок состояний, с замечаниями: 0

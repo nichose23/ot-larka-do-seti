@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { FORMATS, MAX_STORES } from '../../engine/catalog';
 import { computeMetrics } from '../../engine/finance';
-import { getStore } from '../../engine/game';
+import { getStore, minutesToClose } from '../../engine/game';
 import type { GameEvent } from '../../engine/types';
 import { fmtMoney, fmtNum, fmtTime } from '../../engine/util';
 import { game, useGame } from '../../state/gameStore';
@@ -12,6 +12,7 @@ import { Icon } from '../components/Icon';
 import { THEME_LABEL, uiPrefs, usePrefs, type ThemePref } from '../prefs';
 import { ui, useUi } from '../uiStore';
 import { DOCK, DockButton, openDockItem, useDockBadges } from './Dock';
+import { closeShift } from './Hud';
 import { tutorial } from './tutorial';
 
 // ───── Полноэкранный режим браузера (дополнительно к полноэкранной вёрстке) ─────
@@ -188,6 +189,16 @@ export function SettingsPopover() {
             <button type="button" className="btn sm" onClick={() => (ui.setOverlay(null), tutorial.restart())}>
               <Icon name="help" size={15} />
               Пройти
+            </button>
+          </div>
+          <div className="settings-row">
+            <div>
+              <div className="bold">Закрыть смену</div>
+              <div className="tiny dim">Промотать время до 22:00</div>
+            </div>
+            <button type="button" className="btn sm" disabled={minutesToClose(game.state!) <= 0} onClick={() => (ui.setOverlay(null), closeShift())}>
+              <Icon name="skip" size={15} />
+              Закрыть
             </button>
           </div>
           <div className="settings-row">

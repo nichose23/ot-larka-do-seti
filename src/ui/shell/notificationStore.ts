@@ -367,17 +367,19 @@ class NotificationCenter {
 
   // ─── Основной пересчёт ───
   evaluate(s: GameState): void {
-    if (s !== this.gameRef || s.createdAt !== this.createdAt) this.reset(s);
+    // После сброса (запуск, перезагрузка, новая игра) центр собран заново из событий — публикуем сразу
+    const fresh = s !== this.gameRef || s.createdAt !== this.createdAt;
+    if (fresh) this.reset(s);
     this.updateHistory(s);
     this.updateRates(s);
 
     const desired: Desired[] = [];
     const absorbed = new Set<string>(); // ключи, поглощённые объединённой карточкой (условие держится)
+    let changed = fresh;
 
     for (const st of s.stores) this.storeConditions(s, st, desired, absorbed);
     this.growthConditions(s, desired);
 
-    let changed = false;
     const desiredKeys = new Set<string>();
     for (const d of desired) {
       desiredKeys.add(d.key);
@@ -790,6 +792,8 @@ class NotificationCenter {
     if (this.dismissed.has(d.key) && !this.isCondition(d.key)) return false;
     const p = this.persist[d.key];
     const n: Notif = { ...d, day: at.day, minute: at.minute, ord: ++this.ordSeq, read: markRead || !fresh || !!p?.r, resolved: false };
+    // Прошлое событие без отметок засчитано прочитанным — запоминаем, чтобы после перезагрузки оно не стало новым
+    if (!fresh && !markRead && !p?.r) this.persist[d.key] = { ...p, r: 1, t: Date.now() };
     this.map.set(d.key, n);
     this.trim();
     return true;

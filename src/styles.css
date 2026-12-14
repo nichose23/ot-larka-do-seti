@@ -335,6 +335,8 @@ a { color: var(--info); }
 .notif-row.unread { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); background: var(--accent-soft); }
 .notif-row.resolved { opacity: 0.6; }
 .click-catch { position: absolute; inset: 0; z-index: 65; }
+/* Пока открыто окно HUD, сам HUD лежит над подложкой (65), но под окном (70): кнопки «Уведомления» и «События» переключают окна одним нажатием */
+.game.hud-pop .hud { z-index: 66; }
 
 /* Настройки */
 .settings-list { display: flex; flex-direction: column; gap: 4px; }
@@ -685,6 +687,8 @@ table.t { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 
 /* Узкие экраны: окно раздела — на весь экран с учётом безопасных зон, dock — нижняя навигация 4 + «Ещё» */
 @media (max-width: 899px) {
   :root { --hud-h: 92px; --dock-h: 60px; --gap-edge: 8px; }
+  /* окно раздела на телефоне на весь экран (62): поверх него HUD не поднимаем */
+  .game.panel-open.hud-pop .hud { z-index: 40; }
   .hud { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'clock right' 'left left'; row-gap: 6px; }
   .hud-center { grid-area: clock; }
   .hud-right { grid-area: right; }

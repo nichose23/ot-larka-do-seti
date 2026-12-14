@@ -188,7 +188,7 @@ export const STAFF: Record<StaffRole, StaffDef> = {
     name: 'Кассир',
     emoji: '🧑‍💼',
     salary: rub(1500),
-    hireCost: rub(0),
+    hireCost: rub(3000),
     effect: '+22 покупателя в час к пропускной способности кассы',
   },
   consultant: {
@@ -196,7 +196,7 @@ export const STAFF: Record<StaffRole, StaffDef> = {
     name: 'Продавец-консультант',
     emoji: '🙋',
     salary: rub(1300),
-    hireCost: rub(0),
+    hireCost: rub(2500),
     effect: '+12% к среднему чеку (покупатели берут больше товаров)',
   },
   stockkeeper: {
@@ -204,7 +204,7 @@ export const STAFF: Record<StaffRole, StaffDef> = {
     name: 'Кладовщик',
     emoji: '📦',
     salary: rub(1200),
-    hireCost: rub(0),
+    hireCost: rub(2000),
     effect: '+30% к вместимости склада и −25% к стоимости доставки',
   },
 };

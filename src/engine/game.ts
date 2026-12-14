@@ -160,6 +160,13 @@ function markAvailable(s: GameState, productId: string): void {
   if (!list.includes(productId)) list.push(productId);
 }
 
+// Короткое название товара для ленты событий: без фасовки и торговой марки в кавычках
+export function shortName(productId: string): string {
+  const p = PRODUCT_MAP[productId];
+  if (!p) return productId;
+  return p.name.split(/ «| \d/)[0]!.trim();
+}
+
 // ───────────────────────── Поставки ─────────────────────────
 
 export interface LineRequest {
@@ -326,7 +333,7 @@ export function executePurchase(s: GameState, req: PurchaseRequest, ctx?: TickCo
       amount: -q.total,
     });
   }
-  ctx?.visual?.push({ type: 'delivery', storeId: st.id, amount: -q.total, label: `${q.units} ед.` });
+  ctx?.visual?.push({ type: 'delivery', storeId: st.id, amount: -q.total, label: `${q.units} ед.`, productIds: q.lines.map((l) => l.productId), source: req.source });
   return { ok: true, data: { opId: op.id, total: q.total } };
 }
 
@@ -423,7 +430,7 @@ export function executeSale(s: GameState, req: SaleRequest, ctx?: TickContext): 
   s.totals.customersServed++;
   s.totals.revenue += total;
   rememberRequest(s, req.requestId);
-  ctx?.visual?.push({ type: 'sale', storeId: st.id, amount: total, emoji: PRODUCT_MAP[lines[0]!.productId]!.emoji });
+  ctx?.visual?.push({ type: 'sale', storeId: st.id, amount: total, productIds: lines.map((l) => l.productId), source: req.source });
   runRulesFor(s, st.id, [...merged.keys()], ctx);
   return { ok: true, data: { opId: op.id, total } };
 }
@@ -584,14 +591,22 @@ export function removeFromAssortment(s: GameState, storeId: string, productId: s
   return { ok: true };
 }
 
-export function hireStaff(s: GameState, storeId: string, role: StaffRole): ActionResult {
+export function hireStaff(s: GameState, storeId: string, role: StaffRole, requestId?: string): ActionResult {
+  if (!claimRequest(s, requestId)) return { ok: false, error: 'Этот сотрудник уже нанят (повторное нажатие проигнорировано)' };
   const st = getStore(s, storeId);
   if (!st) return { ok: false, error: 'Магазин не найден' };
   const limit = FORMATS[st.format].staffLimit;
-  if (limit === 0) return { ok: false, error: 'В ларьке нет места для сотрудников — откройте магазин' };
-  if (st.staff[role] >= limit) return { ok: false, error: `Максимум ${limit} сотрудников этой роли` };
+  if (limit === 0) return { ok: false, error: 'В ларьке нет места для сотрудников: найм откроется после переезда в магазин у дома' };
+  if (st.staff[role] >= limit) return { ok: false, error: `Максимум ${limit} сотрудника этой роли в одном магазине` };
+  const def = STAFF[role];
+  // Разовая стоимость найма (обучение, форма, медкнижка) платится из кассы магазина и проводится как расход на персонал
+  if (def.hireCost > 0 && st.cash < def.hireCost)
+    return { ok: false, error: `Найм стоит ${fmtMoney(def.hireCost)}, в кассе ${fmtMoney(st.cash)}, не хватает ${fmtMoney(def.hireCost - st.cash)}`, shortfall: def.hireCost - st.cash };
+  if (def.hireCost > 0)
+    postExpense(s, st, 'salary', def.hireCost, `Найм: ${def.name.toLowerCase()} (обучение и форма, разово)`, { kind: 'staff', id: 'staff', name: 'Сотрудники' }, 'player');
   st.staff[role]++;
-  pushEvent(s, { storeId, kind: 'info', text: `${st.name}: нанят ${STAFF[role].name.toLowerCase()} (зарплата ${fmtMoney(STAFF[role].salary)}/день)` });
+  rememberRequest(s, requestId);
+  pushEvent(s, { storeId, kind: 'info', text: `${st.name}: нанят ${def.name.toLowerCase()} (зарплата ${fmtMoney(def.salary)} в день)`, amount: def.hireCost ? -def.hireCost : undefined });
   return { ok: true };
 }
 
@@ -667,7 +682,7 @@ export function upgradeToShop(s: GameState, requestId?: string): ActionResult {
   s.stage = 2;
   s.stageHistory.push({ stage: 2, day: s.day });
   rememberRequest(s, requestId);
-  pushEvent(s, { storeId: st.id, kind: 'stage', text: `🎉 Новый этап: «${STAGE_NAMES[2]}». Открыты новые категории, склад и найм сотрудников!` });
+  pushEvent(s, { storeId: st.id, kind: 'stage', text: `Новый этап: «${STAGE_NAMES[2]}». Открыты новые категории, склад и найм сотрудников` });
   return { ok: true };
 }
 
@@ -718,7 +733,7 @@ export function openStore(s: GameState, req: OpenStoreRequest): ActionResult<{ s
   if (s.stage === 2) {
     s.stage = 3;
     s.stageHistory.push({ stage: 3, day: s.day });
-    pushEvent(s, { kind: 'stage', text: `🎉 Новый этап: «${STAGE_NAMES[3]}»! Теперь вы управляете несколькими магазинами.` });
+    pushEvent(s, { kind: 'stage', text: `Новый этап: «${STAGE_NAMES[3]}». Теперь вы управляете несколькими магазинами` });
   }
   rememberRequest(s, req.requestId);
   pushEvent(s, { storeId: st.id, kind: 'store', text: `Открыт новый магазин «${name}» — ${LOCATION_MAP[req.locationId]!.name}` });
@@ -872,14 +887,14 @@ export function runRule(s: GameState, rule: AutomationRule, ctx: TickContext | u
   s.automationLog.push(entry);
   if (res.ok) {
     rule.triggers++;
-    if (ctx?.source !== 'simulation') pushEvent(s, { storeId: st.id, kind: 'automation', text: `🤖 ${st.name}: правило ${rule.id} заказало ${rule.orderQty} шт. «${p.name}»`, amount: entry.cashDelta });
-    ctx?.visual?.push({ type: 'automation', storeId: st.id, amount: entry.cashDelta, emoji: p.emoji });
+    if (ctx?.source !== 'simulation') pushEvent(s, { storeId: st.id, kind: 'automation', text: `${st.name}: правило ${rule.id} заказало ${rule.orderQty} шт. «${p.name}»`, amount: entry.cashDelta });
+    ctx?.visual?.push({ type: 'automation', storeId: st.id, amount: entry.cashDelta, productIds: [p.id] });
   } else {
     rule.failures++;
     pushEvent(s, {
       storeId: st.id,
       kind: 'automation_fail',
-      text: `⚠️ ${st.name}: правило ${rule.id} не сработало — ${res.error}${entry.shortfall ? ` (не хватает ${fmtMoney(entry.shortfall)})` : ''}`,
+      text: `${st.name}: правило ${rule.id} не сработало — ${res.error}${entry.shortfall ? ` (не хватает ${fmtMoney(entry.shortfall)})` : ''}`,
     });
   }
   return entry;
@@ -1041,7 +1056,7 @@ function customerVisit(s: GameState, st: Store, ctx: TickContext): void {
       c.buyers++;
       st.satisfaction = clamp(st.satisfaction + (missing.length ? 0.01 : 0.03), 0, 100);
       if (ctx.source === 'realtime' && !missing.length && rand(s) < 0.35)
-        pushEvent(s, { storeId: st.id, kind: 'sale', text: `${customer.name.split(' (')[0]} купил(а) ${lines.map((l) => `${PRODUCT_MAP[l.productId]!.emoji}×${l.qty}`).join(' ')}`, amount: res.data!.total });
+        pushEvent(s, { storeId: st.id, kind: 'sale', text: `${customer.name.split(' (')[0]} купил(а): ${lines.map((l) => `${shortName(l.productId)} ×${l.qty}`).join(', ')}`, amount: res.data!.total });
     }
   }
   if (missing.length) {
@@ -1054,12 +1069,12 @@ function customerVisit(s: GameState, st: Store, ctx: TickContext): void {
     st.satisfaction = clamp(st.satisfaction - 0.7, 0, 100);
     const m = missing[0]!;
     const p = PRODUCT_MAP[m.productId]!;
-    ctx.visual?.push({ type: 'stockout', storeId: st.id, emoji: p.emoji, label: p.name });
+    ctx.visual?.push({ type: 'stockout', storeId: st.id, label: p.name, productIds: [p.id] });
     if (ctx.source === 'realtime')
       pushEvent(s, {
         storeId: st.id,
         kind: 'stockout',
-        text: m.got === 0 ? `${customer.name.split(' (')[0]}: «${p.name}» нет в наличии 😞` : `${customer.name.split(' (')[0]}: хотел(а) ${m.wanted} шт. «${p.name}», в наличии только ${m.got} — купил(а) сколько было`,
+        text: m.got === 0 ? `${customer.name.split(' (')[0]}: «${p.name}» нет в наличии` : `${customer.name.split(' (')[0]}: хотел(а) ${m.wanted} шт. «${p.name}», в наличии только ${m.got} — купил(а) сколько было`,
       });
   }
 }
@@ -1092,13 +1107,13 @@ function closeDay(s: GameState, ctx: TickContext): void {
   }
   const adapted = adaptDemand(s, s.day);
   if (adapted && ctx.source === 'realtime')
-    pushEvent(s, { kind: 'demand', text: `📈 Адаптация спроса: изменены множители ${adapted.changes.length} товаров по итогам продаж за дни ${adapted.windowFrom}–${adapted.windowTo}` });
+    pushEvent(s, { kind: 'demand', text: `Адаптация спроса: изменены множители ${adapted.changes.length} товаров по итогам продаж за дни ${adapted.windowFrom}–${adapted.windowTo}` });
   let revenue = 0;
   for (let i = firstIndexOfDay(s.operations, s.day); i < s.operations.length; i++) {
     const op = s.operations[i]!;
     if (op.type === 'sale') revenue += op.total;
   }
-  pushEvent(s, { kind: 'day', text: `🌙 День ${s.day} закрыт. Выручка сети за день: ${fmtMoney(revenue)}`, amount: revenue });
+  pushEvent(s, { kind: 'day', text: `День ${s.day} закрыт. Выручка сети за день: ${fmtMoney(revenue)}`, amount: revenue });
 }
 
 function simulateMinute(s: GameState, ctx: TickContext): void {

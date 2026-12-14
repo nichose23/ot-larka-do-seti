@@ -1,0 +1,121 @@
+start {
+  day: 1,
+  time: '8:08',
+  stage: 1,
+  stores: [ 'S1 kiosk cash=17015 assort=9 staff=0/0/0' ],
+  personal: 5000,
+  ops: 3,
+  rules: 0,
+  autoLog: 0
+}
+📸 01-home-kiosk
+  касса 19826 → забираем 14000
+after withdraw {
+  day: 1,
+  time: '10:46',
+  stage: 1,
+  stores: [ 'S1 kiosk cash=5826 assort=9 staff=0/0/0' ],
+  personal: 19000,
+  ops: 26,
+  rules: 0,
+  autoLog: 0
+}
+📸 02-purchase-shortfall
+after partial {
+  day: 1,
+  time: '10:46',
+  stage: 1,
+  stores: [ 'S1 kiosk cash=58 assort=11 staff=0/0/0' ],
+  personal: 19000,
+  ops: 28,
+  rules: 0,
+  autoLog: 0
+}
+after rules {
+  day: 1,
+  time: '20:56',
+  stage: 1,
+  stores: [ 'S1 kiosk cash=14299 assort=11 staff=0/0/0' ],
+  personal: 19000,
+  ops: 137,
+  rules: 2,
+  autoLog: 2
+}
+📸 03-automation
+📸 04-simulation-setup
+📸 05-simulation-result
+📸 06-journal
+📸 07-journal-details
+after sim1 {
+  day: 15,
+  time: '8:00',
+  stage: 1,
+  stores: [ 'S1 kiosk cash=106315 assort=11 staff=0/0/0' ],
+  personal: 19000,
+  ops: 2616,
+  rules: 2,
+  autoLog: 20
+}
+📸 08-growth-stage1
+📸 09-products
+after upgrade {
+  day: 15,
+  time: '8:00',
+  stage: 2,
+  stores: [ 'S1 shop cash=71315 assort=30 staff=1/1/1' ],
+  personal: 19000,
+  ops: 2617,
+  rules: 2,
+  autoLog: 20
+}
+  день 22 готово к сети: true
+📸 10-open-store
+after store 2 {
+  day: 22,
+  time: '8:00',
+  stage: 3,
+  stores: [
+    'S1 shop cash=59492 assort=30 staff=1/1/1',
+    'S2 chain cash=20000 assort=37 staff=1/0/0'
+  ],
+  personal: 19000,
+  ops: 5848,
+  rules: 2,
+  autoLog: 29
+}
+  (нет кнопки) ✅ Открыть магазин
+network {
+  day: 36,
+  time: '8:00',
+  stage: 3,
+  stores: [
+    'S1 shop cash=454838 assort=30 staff=1/1/1',
+    'S2 chain cash=308451 assort=37 staff=1/0/0'
+  ],
+  personal: 19000,
+  ops: 18352,
+  rules: 2,
+  autoLog: 46
+}
+📸 11-home-network
+📸 12-finance
+📸 13-reconcile
+📸 14-analytics-demand
+📸 15-analytics-compare
+📸 16-growth-network
+final {
+  day: 36,
+  time: '10:18',
+  stage: 3,
+  stores: [
+    'S1 shop cash=465149 assort=30 staff=1/1/1',
+    'S2 chain cash=321311 assort=37 staff=1/0/0'
+  ],
+  personal: 19000,
+  ops: 18464,
+  rules: 2,
+  autoLog: 46
+}
+📸 17-mobile-home
+📸 18-mobile-finance
+EXIT=0

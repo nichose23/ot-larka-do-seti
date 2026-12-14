@@ -4,7 +4,7 @@ import { game, useGame } from '../../state/gameStore';
 import { ui, useUi } from '../uiStore';
 import { Icon } from '../components/Icon';
 import { CLOSE_MINUTE, OPEN_MINUTE } from '../../engine/catalog';
-import { TUT_TOTAL, firstPlayerPurchaseSeq, hasSaleAfter, tutorial, useTutorial, type TutStepId } from './tutorial.js';
+import { TUT_TOTAL, firstPlayerPurchaseSeq, hasSaleAfter, tutorial, useTutorial, type TutStepId } from './tutorialStore';
 import './guide.css';
 
 interface StepDef {

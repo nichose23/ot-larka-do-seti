@@ -10,10 +10,10 @@ import { World, type Insets } from '../world/World';
 import { DOCK, Dock, openDockItem } from './Dock';
 import { GoalTracker, StageBanner } from './GoalTracker';
 import { Hud } from './Hud';
-import { NotificationsLayer } from './Notifications';
+import { NotificationsLayer } from './GameNotifications';
 import { DayReceipt, MoreSheet, SettingsPopover, StoresMenu, Ticker } from './Overlays';
 import { PANELS, PanelHost } from './PanelHost';
-import { TutorialLayer } from './Tutorial';
+import { TutorialLayer } from './GameTutorialLayer';
 
 /** Размер окна для раскладки слоёв (значения совпадают с медиазапросами в styles.css). */
 function useViewport(): { w: number; h: number } {

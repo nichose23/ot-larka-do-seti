@@ -13,7 +13,7 @@ import { THEME_LABEL, uiPrefs, usePrefs, type ThemePref } from '../prefs';
 import { ui, useUi } from '../uiStore';
 import { DOCK, DockButton, openDockItem, useDockBadges } from './Dock';
 import { closeShift } from './Hud';
-import { tutorial } from './tutorial';
+import { tutorial } from './tutorialStore';
 
 // ───── Полноэкранный режим браузера (дополнительно к полноэкранной вёрстке) ─────
 export function useFullscreen(): [boolean, () => void] {

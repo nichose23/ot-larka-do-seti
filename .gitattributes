@@ -1,0 +1,4 @@
+# START_GAME.bat хранится в репозитории с окончаниями строк CRLF как есть: без преобразования при git clone,
+# скачивании ZIP и кнопке Raw на GitHub. С окончаниями LF cmd.exe может не находить метки goto.
+*.bat -text diff
+*.cmd -text diff

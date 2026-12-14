@@ -10,7 +10,8 @@
     "check": "tsx scripts/smoke.ts",
     "check:imports": "node scripts/check-imports.mjs",
     "check:exports": "tsc -p tsconfig.json --noEmit",
-    "audit:ui": "node scripts/ui-audit.mjs"
+    "audit:ui": "node scripts/ui-audit.mjs",
+    "check:launcher": "node scripts/check-launcher.mjs"
   },
   "dependencies": {
     "react": "^18.3.1",

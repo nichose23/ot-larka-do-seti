@@ -1,6 +1,8 @@
 import { Fragment, useMemo, useState } from 'react';
 import { game, useGame } from '../../state/gameStore';
 import { ui } from '../uiStore';
+import { Icon } from '../components/Icon';
+import { CategoryIcon, ProductIcon } from '../components/ProductIcon';
 import { CATEGORIES, FORMATS, PRODUCT_MAP, PRODUCTS } from '../../engine/catalog';
 import { ADAPT_MAX, ADAPT_MAX_STEP, ADAPT_MIN, ADAPT_RATE, ADAPT_WINDOW, demandStats, resetDemand } from '../../engine/demand';
 import { computeMetrics, dailySeries, firstIndexOfDay } from '../../engine/finance';
@@ -24,7 +26,7 @@ export function AnalyticsScreen() {
         kicker="Управление"
         title="Аналитика и адаптивный спрос"
       >
-        Как меняется спрос на товары, сравнение точек и структура продаж
+        Спрос на товары, сравнение точек и структура продаж.
       </PageHeader>
       <div className="tabs">
         <button className={tab === 'demand' ? 'on' : ''} onClick={() => setTab('demand')}>
@@ -103,11 +105,15 @@ function DemandTab() {
 
   return (
     <>
-      <Card title="Как это работает" actions={<button className="btn danger sm" onClick={doReset}>Сбросить адаптацию</button>}>
+      <Card title="Как это работает" actions={
+          <button className="btn danger sm" onClick={doReset}>
+            <Icon name="refresh" size={16} />
+            Сбросить адаптацию
+          </button>
+        }>
         <div className="col">
           <p className="muted small">
-            Покупатели постепенно «привыкают» к вашему магазину: товары, которые покупают чаще среднего по своей категории, становятся популярнее,
-            а залежавшиеся — менее популярными.
+            Товары, которые покупают чаще среднего по своей категории, постепенно становятся популярнее, залежавшиеся — менее популярными.
           </p>
           <div className="formula">
             окно = последние {ADAPT_WINDOW} дн.
@@ -123,7 +129,7 @@ function DemandTab() {
             вероятность выбора товара будущим покупателем × множитель
           </div>
           <div className="alert info">
-            Уже проведённые операции НЕ меняются: адаптация влияет только на будущих покупателей и симуляцию. Параметры адаптации хранятся в сохранении.
+            Проведённые операции не меняются: адаптация влияет только на будущих покупателей и симуляцию. Множители хранятся в сохранении.
           </div>
         </div>
       </Card>
@@ -134,11 +140,11 @@ function DemandTab() {
             <option value="all">Все категории</option>
             {catOptions.map(([id, c]) => (
               <option key={id} value={id}>
-                {c.emoji} {c.name}
+                {c.name}
               </option>
             ))}
           </select>
-          <input className="input sm" placeholder="Поиск товара…" value={search} onChange={(e) => setSearch(e.target.value)} />
+          <input className="input sm" placeholder="Поиск товара" value={search} onChange={(e) => setSearch(e.target.value)} />
         </div>
         <div className="table-wrap">
           <table className="t">
@@ -161,11 +167,17 @@ function DemandTab() {
               {pagedRows.slice.map(({ st, p, mult, impact }) => (
                 <tr key={p.id}>
                   <td>
-                    <div className="cell-main">
-                      {p.emoji} {p.name}
+                    <div className="cell-main row" style={{ gap: 6, flexWrap: 'nowrap' }}>
+                      <ProductIcon id={p.id} size={20} />
+                      {p.name}
                     </div>
                   </td>
-                  <td>{CATEGORIES[p.category].emoji} {CATEGORIES[p.category].name}</td>
+                  <td>
+                    <span className="row" style={{ gap: 6, flexWrap: 'nowrap' }}>
+                      <CategoryIcon id={p.category} size={18} />
+                      {CATEGORIES[p.category].name}
+                    </span>
+                  </td>
                   <td className="r num">{st.units}</td>
                   <td className="r num">{st.availDays}</td>
                   <td className="r num">{f1(st.rate)}</td>
@@ -192,7 +204,7 @@ function DemandTab() {
         <Pager {...pagedRows} />
       </Card>
 
-      <Card title="Журнал адаптации" sub="Новые записи сверху; нажмите на строку, чтобы увидеть изменения">
+      <Card title="Журнал адаптации" sub="Новые сверху. Нажмите на строку, чтобы увидеть изменения">
         <div className="table-wrap">
           <table className="t">
             <thead>
@@ -207,7 +219,12 @@ function DemandTab() {
               {pagedLog.slice.map((e) => (
                 <Fragment key={e.id}>
                   <tr className="clickable" onClick={() => setOpen(open === e.id ? null : e.id)}>
-                    <td>{open === e.id ? '▾' : '▸'} День {e.day}</td>
+                    <td>
+                      <span className="row" style={{ gap: 4, flexWrap: 'nowrap' }}>
+                        <Icon name={open === e.id ? 'chevronDown' : 'chevronRight'} size={14} />
+                        День {e.day}
+                      </span>
+                    </td>
                     <td>дни {e.windowFrom}–{e.windowTo}</td>
                     <td>
                       <span className={`badge ${e.kind === 'adapt' ? 'ok' : 'withdrawal'}`}>{e.kind === 'adapt' ? 'адаптация' : 'сброс'}</span>
@@ -218,8 +235,9 @@ function DemandTab() {
                     <tr key={`${e.id}-d`}>
                       <td colSpan={4}>
                         {e.changes.length === 0 ? (
-                          <div className="muted small">Нечего менять — все множители уже равны 1,0</div>
+                          <div className="muted small">Нечего менять: все множители уже равны 1,0</div>
                         ) : (
+                          <div className="table-wrap">
                           <table className="t">
                             <thead>
                               <tr>
@@ -231,7 +249,12 @@ function DemandTab() {
                             <tbody>
                               {e.changes.map((c) => (
                                 <tr key={c.productId}>
-                                  <td>{PRODUCT_MAP[c.productId]?.emoji} {PRODUCT_MAP[c.productId]?.name ?? c.productId}</td>
+                                  <td>
+                                    <span className="row" style={{ gap: 6, flexWrap: 'nowrap' }}>
+                                      {PRODUCT_MAP[c.productId] && <ProductIcon id={c.productId} size={20} />}
+                                      {PRODUCT_MAP[c.productId]?.name ?? c.productId}
+                                    </span>
+                                  </td>
                                   <td className={`r num ${c.after > c.before ? 'pos' : 'neg'}`}>
                                     ×{f3(c.before)} → ×{f3(c.after)}
                                   </td>
@@ -240,6 +263,7 @@ function DemandTab() {
                               ))}
                             </tbody>
                           </table>
+                          </div>
                         )}
                       </td>
                     </tr>
@@ -249,7 +273,7 @@ function DemandTab() {
               {!log.length && (
                 <tr>
                   <td colSpan={4}>
-                    <div className="empty">Адаптаций пока не было — первая произойдёт вечером в 22:00 при достаточном количестве данных</div>
+                    <div className="empty">Адаптаций пока не было. Первая — в 22:00, когда накопится достаточно данных</div>
                   </td>
                 </tr>
               )}
@@ -320,7 +344,7 @@ function CompareTab() {
         <span className="muted small">Дни {from}–{to}</span>
       </div>
       {s.stores.length < 2 && (
-        <div className="alert info">Сейчас у вас одна точка. Сравнение пригодится на этапе «Торговая сеть», когда магазинов станет несколько.</div>
+        <div className="alert info">У вас одна точка. Сравнение пригодится на этапе «Торговая сеть».</div>
       )}
       <Card title="Сравнение точек">
         <div className="table-wrap">
@@ -344,7 +368,10 @@ function CompareTab() {
               {data.rows.map(({ st, m, buyers, lost }) => (
                 <tr key={st.id} className={data.best === st.id ? 'hl' : undefined}>
                   <td>
-                    <div className="cell-main">{data.best === st.id ? '🏆 ' : ''}{st.name}</div>
+                    <div className="cell-main row" style={{ gap: 6, flexWrap: 'nowrap' }}>
+                      {data.best === st.id && <Icon name="trophy" size={16} title="Лучшая точка" />}
+                      {st.name}
+                    </div>
                     <div className="cell-sub">{st.district}</div>
                   </td>
                   <td>{FORMATS[st.format].name}</td>
@@ -377,7 +404,12 @@ function CompareTab() {
             </tbody>
           </table>
         </div>
-        {data.best && <p className="muted small mt">🏆 Лучшая точка по чистой прибыли выделена.</p>}
+        {data.best && (
+          <p className="muted small mt row" style={{ gap: 6 }}>
+            <Icon name="trophy" size={16} />
+            Лучшая точка по чистой прибыли выделена.
+          </p>
+        )}
       </Card>
       <Card title="Выручка и чистая прибыль по точкам">
         <BarChart
@@ -468,7 +500,12 @@ function SalesTab() {
                 const p = PRODUCT_MAP[r.id] ?? PRODUCTS.find((x) => x.id === r.id);
                 return (
                   <tr key={r.id}>
-                    <td>{p?.emoji} {p?.name ?? r.id}</td>
+                    <td>
+                      <span className="row" style={{ gap: 6, flexWrap: 'nowrap' }}>
+                        {p && <ProductIcon id={p.id} size={20} />}
+                        {p?.name ?? r.id}
+                      </span>
+                    </td>
                     <td className="r num">{fmtNum(r.qty)}</td>
                     <td className="r"><Money k={r.revenue} /></td>
                     <td className="r"><Money k={r.gross} colored /></td>
@@ -488,10 +525,10 @@ function SalesTab() {
         </div>
       </Card>
 
-      <Card title="Упущенный спрос за 7 дней" sub="Покупатели и единицы товара, которые магазин не смог продать">
+      <Card title="Упущенный спрос за 7 дней" sub="То, что магазин не смог продать">
         <p className="muted small mb">
-          «Нет в наличии» — покупатели, которые ушли или получили не всё из-за пустых полок; «Очередь» — ушли из-за длинной очереди на кассе; «Недопродано» —
-          сколько единиц товара не удалось продать. Это возможная дополнительная выручка при хорошем снабжении и достаточном числе кассиров.
+          «Нет в наличии» — покупатели, ушедшие или недополучившие товар из-за пустых полок. «Очередь» — ушли из-за очереди на кассе.
+          «Недопродано» — непроданные единицы. Это возможная выручка при хорошем снабжении и достаточном числе кассиров.
         </p>
         <div className="table-wrap">
           <table className="t">

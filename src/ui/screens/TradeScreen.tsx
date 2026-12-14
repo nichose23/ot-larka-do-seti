@@ -18,6 +18,9 @@ import {
 import { fmtMoney } from '../../engine/util';
 import { game, newRequestId, useGame } from '../../state/gameStore';
 import { Card, Money, PageHeader } from '../components/common';
+import { SUPPLIER_ICON } from '../components/entityIcons';
+import { Icon } from '../components/Icon';
+import { CategoryIcon, ProductIcon } from '../components/ProductIcon';
 import { ui, useUi } from '../uiStore';
 
 export function TradeScreen() {
@@ -33,14 +36,16 @@ export function TradeScreen() {
         kicker="Торговля"
         title="Закупки и касса"
       >
-        Закупка увеличивает остатки и уменьшает деньги магазина. Продажа уменьшает остатки и увеличивает деньги. Обе операции сразу попадают в журнал.
+        Закупка добавляет товар на склад и списывает деньги из кассы, продажа — наоборот. Обе операции сразу попадают в журнал.
       </PageHeader>
       <div className="tabs">
         <button className={tab === 'buy' ? 'on' : ''} onClick={() => setTab('buy')}>
-          Поставка от поставщика
+          <Icon name="truck" size={16} />
+          Закупка
         </button>
         <button className={tab === 'sell' ? 'on' : ''} onClick={() => setTab('sell')}>
-          Касса: ручная продажа
+          <Icon name="cash" size={16} />
+          Касса
         </button>
       </div>
       {tab === 'buy' ? <PurchasePanel presetProduct={tradePreset?.productId} presetToken={tradePreset?.token} /> : <SalePanel />}
@@ -114,21 +119,30 @@ function PurchasePanel({ presetProduct, presetToken }: { presetProduct?: string;
   return (
     <div className="grid split">
       <div className="col gap-lg">
-        <Card title="1. Поставщик" sub="Цена закупки = базовая цена × коэффициент поставщика. Доставка — отдельный операционный расход «Логистика».">
+        <Card title="1. Поставщик" sub="Цена закупки — базовая цена × коэффициент поставщика. Доставка идёт в расход «Логистика».">
           <div className="supplier-grid">
             {SUPPLIERS.map((x) => {
               const avail = isSupplierAvailable(s, x);
               return (
                 <button key={x.id} className={`supplier ${x.id === supplierId ? 'on' : ''}`} disabled={!avail} onClick={() => setSupplierId(x.id)}>
-                  <b>
-                    {x.emoji} {x.name}
+                  <b className="row" style={{ gap: 6 }}>
+                    <Icon name={SUPPLIER_ICON[x.id] ?? 'truck'} size={18} />
+                    {x.name}
                   </b>
                   <span className="small muted">{x.description}</span>
                   <span className="small">
                     Цены: {x.priceFactor === 1 ? 'базовые' : x.priceFactor < 1 ? `−${Math.round((1 - x.priceFactor) * 100)}%` : `+${Math.round((x.priceFactor - 1) * 100)}%`} · доставка {fmtMoney(x.deliveryFee)}
                   </span>
-                  <span className="tiny dim">{x.categories.map((c) => CATEGORIES[c].emoji).join(' ')}</span>
-                  {!avail && <span className="tiny gold">🔒 С этапа «{STAGE_NAMES[x.minStage]}»</span>}
+                  <span className="row wrap tiny dim" style={{ gap: 4 }} title={x.categories.map((c) => CATEGORIES[c].name).join(', ')}>
+                    {x.categories.map((c) => (
+                      <CategoryIcon key={c} id={c} size={18} />
+                    ))}
+                  </span>
+                  {!avail && (
+                    <span className="row tiny gold" style={{ gap: 4 }}>
+                      <Icon name="lock" size={14} />С этапа «{STAGE_NAMES[x.minStage]}»
+                    </span>
+                  )}
                 </button>
               );
             })}
@@ -143,15 +157,16 @@ function PurchasePanel({ presetProduct, presetToken }: { presetProduct?: string;
                 <option value="all">Все категории</option>
                 {sup.categories.map((c) => (
                   <option key={c} value={c}>
-                    {CATEGORIES[c].emoji} {CATEGORIES[c].name}
+                    {CATEGORIES[c].name}
                   </option>
                 ))}
               </select>
               <label className="row small">
                 <input type="checkbox" checked={onlyAssortment} onChange={(e) => setOnlyAssortment(e.target.checked)} /> Только ассортимент
               </label>
-              <button className="btn sm" onClick={fillToLevel} title="Заполнить количества, чтобы довести товары ассортимента до ~80% склада">
-                🪄 Дозаполнить полки
+              <button className="btn sm" onClick={fillToLevel} title="Подставить количества, чтобы довести товары витрины до ~80% склада">
+                <Icon name="shelves" size={16} />
+                Дозаполнить полки
               </button>
             </>
           }
@@ -178,13 +193,14 @@ function PurchasePanel({ presetProduct, presetToken }: { presetProduct?: string;
                   return (
                     <tr key={p.id} style={{ opacity: unlocked ? 1 : 0.45 }}>
                       <td>
-                        <div className="cell-main">
-                          {p.emoji} {p.name}
+                        <div className="cell-main row" style={{ gap: 6 }}>
+                          <ProductIcon id={p.id} size={20} />
+                          {p.name}
                         </div>
                         <div className="cell-sub">
                           {CATEGORIES[p.category].name}
-                          {!store.assortment.includes(p.id) && unlocked && ' · новый товар для витрины'}
-                          {!unlocked && ` · 🔒 этап «${STAGE_NAMES[CATEGORIES[p.category].stage]}»`}
+                          {!store.assortment.includes(p.id) && unlocked && ' · не на витрине'}
+                          {!unlocked && ` · закрыто до этапа «${STAGE_NAMES[CATEGORIES[p.category].stage]}»`}
                         </div>
                       </td>
                       <td className={`r num ${stockQty(store, p.id) === 0 ? 'neg' : ''}`}>{stockQty(store, p.id)}</td>
@@ -200,7 +216,7 @@ function PurchasePanel({ presetProduct, presetToken }: { presetProduct?: string;
                           ))}
                           <input
                             className="input num sm"
-                            style={{ width: 70 }}
+                            style={{ width: 64 }}
                             inputMode="numeric"
                             disabled={!unlocked}
                             value={qty[p.id] ?? ''}
@@ -252,26 +268,25 @@ function PurchasePanel({ presetProduct, presetToken }: { presetProduct?: string;
           )}
           {quote.lines.length > 0 && quote.shortfall > 0 && (
             <div className="alert err mt">
-              <b>Не хватает {fmtMoney(quote.shortfall)}.</b> Нужно {fmtMoney(quote.total)}, в кассе {fmtMoney(store.cash)}. Поставка не будет проведена.
+              <b>Не хватает {fmtMoney(quote.shortfall)}.</b> Нужно {fmtMoney(quote.total)}, в кассе {fmtMoney(store.cash)}.
               <div className="row wrap mt">
                 <button className="btn sm" disabled={blocking} title={blocking ? 'Сначала исправьте ошибки заказа выше' : undefined} onClick={() => setPartial(affordablePlan(s, req))}>
                   Рассчитать частичную закупку
                 </button>
-                {s.personalCash > 0 && (
-                  <button className="btn sm" onClick={() => ui.go('finance')}>
-                    Вложить личные деньги
-                  </button>
-                )}
+                <button className="btn sm" onClick={() => ui.go('finance')} title={s.personalCash > 0 ? 'Вложить личные деньги или взять кредит' : 'Взять кредит в разделе «Финансы»'}>
+                  <Icon name="wallet" size={16} />
+                  Пополнить кассу
+                </button>
               </div>
             </div>
           )}
           {partial !== null && (
             <div className="alert info mt">
               {partial.length === 0 ? (
-                'Даже частично закупить не получится: не хватает денег на минимальный заказ и доставку.'
+                'Частичная закупка невозможна: денег не хватает на минимальный заказ и доставку.'
               ) : (
                 <>
-                  <b>Вариант на доступные деньги</b> (нужно ваше подтверждение):
+                  <b>Вариант на доступные деньги</b> — подтвердите:
                   <ul style={{ margin: '6px 0', paddingLeft: 18 }}>
                     {partial.map((l) => (
                       <li key={l.productId}>
@@ -280,9 +295,9 @@ function PurchasePanel({ presetProduct, presetToken }: { presetProduct?: string;
                     ))}
                   </ul>
                   Итого: {fmtMoney(quotePurchase(s, { ...req, lines: partial }).total)}
-                  <div className="row mt">
+                  <div className="row wrap mt">
                     <button className="btn primary sm" onClick={() => submit(partial)}>
-                      Подтвердить частичную закупку
+                      Подтвердить закупку
                     </button>
                     <button className="btn sm" onClick={() => setPartial(null)}>
                       Отмена
@@ -293,7 +308,8 @@ function PurchasePanel({ presetProduct, presetToken }: { presetProduct?: string;
             </div>
           )}
           <button className="btn primary block mt" disabled={!lines.length || blocking || quote.shortfall > 0} onClick={() => submit(lines)}>
-            ✅ Оформить поставку
+            <Icon name="check" size={16} />
+            Оформить поставку
           </button>
           {lines.length > 0 && (
             <button className="btn ghost block mt" onClick={() => setQty({})}>
@@ -346,7 +362,7 @@ function SalePanel() {
   const items = store.assortment.map((pid) => PRODUCT_MAP[pid]!);
   return (
     <div className="grid split">
-      <Card title="Товары на витрине" sub="Ручная продажа — например, оптовый заказ соседнего кафе. Обычные покупатели приходят сами.">
+      <Card title="Товары на витрине" sub="Для разовых заказов, например от соседнего кафе. Обычные покупатели приходят сами.">
         {items.length === 0 ? (
           <div className="empty">На витрине пусто</div>
         ) : (
@@ -357,18 +373,18 @@ function SalePanel() {
               return (
                 <div key={p.id} className={`shelf ${have === 0 ? 'out' : ''}`}>
                   <div className="row between">
-                    <span style={{ fontSize: 22 }}>{p.emoji}</span>
+                    <ProductIcon id={p.id} size={22} />
                     <span className="small num">{have} шт.</span>
                   </div>
                   <div className="name">{p.name}</div>
                   <div className="small num gold">{fmtMoney(s.prices[p.id] ?? p.baseRetail)}</div>
                   <div className="row between">
-                    <button className="btn xs" onClick={() => setCart({ ...cart, [p.id]: Math.max(0, inCart - 1) })} disabled={inCart === 0}>
-                      −
+                    <button className="btn xs" aria-label="Убрать одну" onClick={() => setCart({ ...cart, [p.id]: Math.max(0, inCart - 1) })} disabled={inCart === 0}>
+                      <Icon name="minus" size={14} />
                     </button>
                     <b className="num">{inCart}</b>
-                    <button className="btn xs" onClick={() => setCart({ ...cart, [p.id]: inCart + 1 })}>
-                      +
+                    <button className="btn xs" aria-label="Добавить одну" onClick={() => setCart({ ...cart, [p.id]: inCart + 1 })}>
+                      <Icon name="plus" size={14} />
                     </button>
                   </div>
                 </div>
@@ -377,7 +393,7 @@ function SalePanel() {
           </div>
         )}
       </Card>
-      <Card title="🧾 Чек" sub={store.name}>
+      <Card title="Чек" sub={store.name}>
         <div className="field">
           <label>Покупатель</label>
           <input className="input" value={customer} placeholder="Покупатель у кассы" onChange={(e) => setCustomer(e.target.value)} />
@@ -389,8 +405,9 @@ function SalePanel() {
             const price = s.prices[p.id] ?? p.baseRetail;
             return (
               <div key={l.productId} className="row between small">
-                <span>
-                  {p.emoji} {p.name} × {l.qty}
+                <span className="row" style={{ gap: 6 }}>
+                  <ProductIcon id={p.id} size={20} />
+                  {p.name} × {l.qty}
                 </span>
                 <span className="num">{fmtMoney(price * l.qty)}</span>
               </div>

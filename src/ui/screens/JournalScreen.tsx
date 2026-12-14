@@ -6,6 +6,8 @@ import type { CategoryId, ExpenseCategory, Operation, OpSource, OpType } from '.
 import { fmtDate, fmtMoney, fmtTime } from '../../engine/util';
 import { useGame } from '../../state/gameStore';
 import { Card, Kpi, Modal, Money, Pager, SortTh, useDebounced, usePaged, type SortState, PageHeader } from '../components/common';
+import { Icon } from '../components/Icon';
+import { ProductIcon } from '../components/ProductIcon';
 import { ui, useUi } from '../uiStore';
 
 const SOURCE_NAMES: Record<OpSource, string> = {
@@ -27,7 +29,7 @@ export function JournalScreen() {
         kicker="Деньги"
         title="Журнал операций"
       >
-        Каждая продажа, поставка, расход и движение денег. Откройте любую операцию, чтобы увидеть, как она изменила деньги и остатки.
+        Продажи, поставки, расходы и движения денег. Откройте операцию, чтобы увидеть, как она изменила деньги и остатки.
       </PageHeader>
       <div className="tabs">
         <button className={tab === 'ops' ? 'on' : ''} onClick={() => setTab('ops')}>
@@ -123,9 +125,9 @@ function OpsTable() {
     <>
       <Card>
         <div className="filters">
-          <div className="field grow" style={{ minWidth: 200 }}>
+          <div className="field grow" style={{ minWidth: 180 }}>
             <label>Поиск</label>
-            <input className="input" placeholder="ID, товар, покупатель, поставщик, примечание…" value={search} onChange={(e) => setSearch(e.target.value)} />
+            <input className="input" placeholder="ID, товар, контрагент, примечание" value={search} onChange={(e) => setSearch(e.target.value)} />
           </div>
           <div className="field">
             <label>Магазин</label>
@@ -155,7 +157,7 @@ function OpsTable() {
               <option value="all">Все</option>
               {(Object.keys(CATEGORIES) as CategoryId[]).map((c) => (
                 <option key={c} value={c}>
-                  {CATEGORIES[c].emoji} {CATEGORIES[c].name}
+                  {CATEGORIES[c].name}
                 </option>
               ))}
             </select>
@@ -191,15 +193,15 @@ function OpsTable() {
             <input className="input num" style={{ width: 80 }} inputMode="numeric" value={toDay} placeholder={String(s.day)} onChange={(e) => setToDay(e.target.value.replace(/\D/g, ''))} />
           </div>
           <button className="btn" onClick={reset}>
-            Сбросить
+            Сбросить фильтры
           </button>
         </div>
-        <div className="grid g4" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))' }}>
+        <div className="grid g2">
           <Kpi label="Найдено операций" value={filtered.length.toLocaleString('ru-RU')} sub={`из ${opsLen.toLocaleString('ru-RU')}`} />
           <Kpi label="Изменение денег" value={<Money k={totals.cash} colored sign />} />
-          <Kpi label="Выручка в выборке" value={fmtMoney(totals.revenue)} />
-          <Kpi label="Поставки в выборке" value={fmtMoney(totals.purchases)} />
-          <Kpi label="Расходы в выборке" value={fmtMoney(totals.expenses)} />
+          <Kpi label="Выручка" value={fmtMoney(totals.revenue)} />
+          <Kpi label="Поставки" value={fmtMoney(totals.purchases)} />
+          <Kpi label="Расходы" value={fmtMoney(totals.expenses)} />
           <Kpi label="Изменение остатков" value={`${totals.units > 0 ? '+' : ''}${totals.units.toLocaleString('ru-RU')} шт.`} />
         </div>
       </Card>
@@ -244,7 +246,7 @@ function opSummary(op: Operation): string {
   if (op.lines.length) {
     const first = op.lines
       .slice(0, 3)
-      .map((l) => `${PRODUCT_MAP[l.productId]?.emoji ?? ''} ${l.name.split(' ')[0]} ×${l.qty}`)
+      .map((l) => `${l.name.split(' ')[0]} ×${l.qty}`)
       .join(', ');
     return op.lines.length > 3 ? `${first} и ещё ${op.lines.length - 3}` : first;
   }
@@ -367,7 +369,10 @@ function OpDetails({ op, onClose, onOpen }: { op: Operation; onClose: () => void
                 return (
                   <tr key={l.productId}>
                     <td>
-                      {PRODUCT_MAP[l.productId]?.emoji} {l.name}
+                      <span className="row" style={{ gap: 6 }}>
+                        {PRODUCT_MAP[l.productId] && <ProductIcon id={l.productId} size={20} />}
+                        {l.name}
+                      </span>
                       <div className="cell-sub">{CATEGORIES[l.category].name}</div>
                     </td>
                     <td className="r num">{l.qty}</td>
@@ -402,20 +407,27 @@ function Reconciliation() {
   const ok = checks.every((c) => c.ok);
   return (
     <Card
-      title={ok ? '✅ Все показатели сходятся с журналом' : '❌ Обнаружены расхождения'}
-      sub={`Проверено ${opsLen.toLocaleString('ru-RU')} операций. Все суммы заново пересчитаны из журнала и сравнены с текущим состоянием игры.`}
+      title={
+        <span className="row" style={{ gap: 6 }}>
+          <Icon name={ok ? 'check' : 'alert'} size={18} />
+          {ok ? 'Все показатели сходятся с журналом' : 'Есть расхождения'}
+        </span>
+      }
+      sub={`Проверено ${opsLen.toLocaleString('ru-RU')} операций: суммы пересчитаны из журнала и сравнены с состоянием игры.`}
       actions={
         <button className="btn sm" onClick={() => setStamp(Date.now())}>
-          🔄 Перепроверить
+          <Icon name="refresh" size={16} />
+          Перепроверить
         </button>
       }
     >
       <div className="col">
         {checks.map((c) => (
           <div key={c.id} className="req">
-            <div className="row between">
-              <b>
-                {c.ok ? '✅' : '❌'} {c.title}
+            <div className="row wrap between">
+              <b className="row" style={{ gap: 6 }}>
+                <Icon name={c.ok ? 'check' : 'alert'} size={16} />
+                {c.title}
               </b>
               <span className={`badge ${c.ok ? 'ok' : 'fail'}`}>{c.ok ? 'сходится' : 'расхождение'}</span>
             </div>
@@ -431,7 +443,8 @@ function Reconciliation() {
       </div>
       <div className="row mt">
         <button className="btn sm" onClick={() => ui.go('finance')}>
-          К финансам →
+          К финансам
+          <Icon name="arrowRight" size={16} />
         </button>
       </div>
     </Card>

@@ -18,6 +18,7 @@ import { DistrictMap } from './DistrictMap';
 import { Kiosk } from './Kiosk';
 import { LAYOUTS, ROOF_AD_H, ROOF_AD_W, sceneKind, type Layout, type Pt } from './layouts';
 import { lightAt, seasonOf, type Light } from './light';
+import { LocationDecor } from './LocationDecor';
 import { BusStop, RoofAd, WorldCtx, type WorldCtxValue } from './parts';
 import { ShelfPopover } from './ShelfPopover';
 import { slotPoint } from './Shelves';
@@ -226,6 +227,7 @@ function WorldScene({ s, insets }: { s: GameState; insets: Insets }) {
             <Shade amount={light.shade * 0.85} />
             <BackLights lights={light.lights} />
             <BusStop x={layout.stopX} ad={!layout.roofAd} {...adProps} />
+            <LocationDecor locationId={store.locationId} layout={layout} lights={light.lights} />
             <Building s={s} store={store} layout={layout} lights={light.lights} attn={allEmpty} />
             {layout.roofAd && <RoofAd x={layout.roofAd.x} y={layout.roofAd.y} w={ROOF_AD_W} h={ROOF_AD_H} roofY={layout.sign.y - 22} {...adProps} />}
             <Lamps xs={layout.lamps} lights={light.lights} />

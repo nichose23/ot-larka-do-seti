@@ -8,6 +8,7 @@ import { game, useGame, type Speed } from '../../state/gameStore';
 import { Icon, type IconName } from '../components/Icon';
 import { FORMAT_ICON } from '../components/entityIcons';
 import { ui, useUi } from '../uiStore';
+import { EventsButton } from './EventsFeed';
 import { NotificationBell } from './GameNotifications';
 import { tutorial } from './tutorialStore';
 
@@ -166,6 +167,7 @@ function HudIcons() {
   const { overlay } = useUi();
   return (
     <div className="plate hud-icons">
+      <EventsButton />
       <NotificationBell />
       <button type="button" className="hud-btn help-btn" onClick={() => tutorial.restart()} title="Помощь: пройти обучение заново" aria-label="Помощь">
         <Icon name="help" size={19} />

@@ -1,12 +1,12 @@
-// Всплывающие игровые окна оболочки: выбор магазина, настройки, лист «Ещё», лента событий и чек закрытия дня.
+// Всплывающие игровые окна оболочки: выбор магазина, настройки, лист «Ещё» и чек закрытия дня.
+// Лента событий живёт в EventsFeed.tsx.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { FORMATS, MAX_STORES } from '../../engine/catalog';
 import { computeMetrics } from '../../engine/finance';
 import { getStore, minutesToClose } from '../../engine/game';
-import type { GameEvent } from '../../engine/types';
-import { fmtMoney, fmtNum, fmtTime } from '../../engine/util';
+import { fmtMoney, fmtNum } from '../../engine/util';
 import { game, useGame } from '../../state/gameStore';
-import { Modal, Money, Seg, Toggle } from '../components/common';
+import { Modal, Seg, Toggle } from '../components/common';
 import { FORMAT_ICON } from '../components/entityIcons';
 import { Icon } from '../components/Icon';
 import { THEME_LABEL, uiPrefs, usePrefs, type ThemePref } from '../prefs';
@@ -138,7 +138,7 @@ function NewGameRow() {
 export function SettingsPopover() {
   useGame();
   const { overlay } = useUi();
-  const { theme } = usePrefs();
+  const { theme, hideDayReceipt } = usePrefs();
   const [fs, toggleFs] = useFullscreen();
   if (overlay !== 'settings') return null;
   const st = game.saveStatus;
@@ -167,7 +167,16 @@ export function SettingsPopover() {
               <div className="bold">Полноэкранный режим</div>
               <div className="tiny dim">Скрыть панели браузера</div>
             </div>
-            <Toggle on={fs} onChange={() => toggleFs()} />
+            <Toggle on={fs} onChange={() => toggleFs()} label="Полноэкранный режим" />
+          </div>
+          <div className="settings-row">
+            <div>
+              <div className="bold" id="pref-hide-receipt">
+                Скрывать итоги дня
+              </div>
+              <div className="tiny dim">Не показывать всплывающий чек после завершения игрового дня</div>
+            </div>
+            <Toggle on={hideDayReceipt} onChange={(v) => uiPrefs.setHideDayReceipt(v)} label="Скрывать итоги дня" />
           </div>
           <div className="settings-row">
             <div>
@@ -249,41 +258,11 @@ export function MoreSheet() {
   );
 }
 
-// ───── Лента событий (широкие экраны) ─────
-export function Ticker() {
-  const s = useGame();
-  const { storeId } = useUi();
-  const events = s.events.filter((e) => !e.storeId || e.storeId === storeId || s.stores.length === 1).slice(-6).reverse();
-  return (
-    <aside className="plate ticker" aria-label="Лента событий">
-      <div className="ticker-head">
-        <span>События</span>
-        <button type="button" className="btn xs ghost" onClick={() => ui.go('home')}>
-          Все
-        </button>
-      </div>
-      {events.length === 0 && <div className="tiny dim" style={{ padding: '4px 6px' }}>Пока тихо. Закупите товар и запустите время.</div>}
-      {events.map((e) => (
-        <TickerItem key={e.id} e={e} today={s.day} />
-      ))}
-    </aside>
-  );
-}
-
-function TickerItem({ e, today }: { e: GameEvent; today: number }) {
-  return (
-    <div className={`ticker-item ${e.kind}`}>
-      <span className="t">{e.day === today ? fmtTime(e.minute) : `Д${e.day}`}</span>
-      <span className="txt">{e.text}</span>
-      {e.amount !== undefined && e.kind !== 'day' ? <Money k={e.amount} sign colored className="tiny" /> : <span />}
-    </div>
-  );
-}
-
 // ───── Чек закрытия дня ─────
 export function DayReceipt() {
   const s = useGame();
   const { storeId } = useUi();
+  const { hideDayReceipt } = usePrefs();
   const lastId = useRef<number | null>(null);
   const [day, setDay] = useState<number | null>(null);
   const created = s.createdAt;
@@ -302,7 +281,8 @@ export function DayReceipt() {
     const fresh = evs.filter((e) => e.id > lastId.current! && e.kind === 'day');
     lastId.current = maxId;
     const last = fresh[fresh.length - 1];
-    if (!last) return;
+    // «Скрывать итоги дня»: чек не всплывает, итоги остаются в журнале, финансах и ленте событий
+    if (!last || uiPrefs.get().hideDayReceipt) return;
     const m = /День (\d+)/.exec(last.text);
     if (m) setDay(Number(m[1]));
   });
@@ -319,7 +299,7 @@ export function DayReceipt() {
     const lost = s.stores.reduce((a, st) => a + (st.counters[day]?.lostStockout ?? 0) + (st.counters[day]?.lostQueue ?? 0), 0);
     return { m, buyers, lost };
   }, [day, opsLen]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (day === null || !data) return null;
+  if (day === null || !data || hideDayReceipt) return null;
   const store = getStore(s, storeId) ?? s.stores[0]!;
   const { m } = data;
   return (

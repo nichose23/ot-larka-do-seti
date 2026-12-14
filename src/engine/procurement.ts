@@ -313,7 +313,7 @@ export function runBuyer(s: GameState, st: Store, ctx: TickContext | undefined, 
     if (ctx?.source === 'simulation' || seen.has(f.code)) continue;
     seen.add(f.code);
     const what = f.lines.length === 1 ? shortName(f.lines[0]!.productId).toLowerCase() : `${f.lines.length} товаров`;
-    pushEvent(s, { storeId: st.id, kind: 'buyer_fail', code: f.code, text: `${st.name}: закупщик не смог заказать ${what} — ${f.reason}`, amount: f.shortfall });
+    pushEvent(s, { storeId: st.id, kind: 'buyer_fail', code: f.code, text: `${st.name}: закупщик не смог заказать ${what} — ${f.reason}` });
   }
   return entries;
 }

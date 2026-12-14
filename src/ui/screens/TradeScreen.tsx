@@ -22,6 +22,7 @@ import { SUPPLIER_ICON } from '../components/entityIcons';
 import { Icon } from '../components/Icon';
 import { CategoryIcon, ProductIcon } from '../components/ProductIcon';
 import { ui, useUi } from '../uiStore';
+import { BuyerStrip } from './BuyerSettings';
 
 export function TradeScreen() {
   const { tradePreset } = useUi();
@@ -38,6 +39,7 @@ export function TradeScreen() {
       >
         Закупка добавляет товар на склад и списывает деньги из кассы, продажа — наоборот. Обе операции сразу попадают в журнал.
       </PageHeader>
+      <BuyerStrip context="trade" />
       <div className="tabs">
         <button className={tab === 'buy' ? 'on' : ''} onClick={() => setTab('buy')}>
           <Icon name="truck" size={16} />

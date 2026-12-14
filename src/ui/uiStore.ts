@@ -34,6 +34,13 @@ export interface GrowthPreset {
   token: number;
 }
 
+/** Открытие «Персонала» с фокусом на настройках закупщика точки (из поставок, автозаказа и уведомлений). */
+export interface StaffPreset {
+  storeId?: string;
+  focus?: 'buyer';
+  token: number;
+}
+
 /** Переход на склад к конкретному товару (поиск по названию). */
 export interface ProductsPreset {
   productId?: string;
@@ -46,7 +53,8 @@ export interface Toast {
   text: string;
 }
 
-export type Overlay = null | 'notifications' | 'settings' | 'more' | 'stores';
+/** Всплывающие окна HUD. Одновременно открыто не больше одного. */
+export type Overlay = null | 'notifications' | 'settings' | 'more' | 'stores' | 'events';
 
 interface UiState {
   screen: Screen | null;
@@ -56,11 +64,14 @@ interface UiState {
   automationPreset: AutomationPreset | null;
   growthPreset: GrowthPreset | null;
   productsPreset: ProductsPreset | null;
+  staffPreset: StaffPreset | null;
   toasts: Toast[];
   simOpen: boolean;
   /** Этап 3: магазин в разрезе или карта района */
   view: 'store' | 'map';
   overlay: Overlay;
+  /** id последнего события, которое игрок видел в ленте (null — ещё не запомнено с запуска) */
+  eventsSeen: number | null;
 }
 
 let state: UiState = {
@@ -71,10 +82,12 @@ let state: UiState = {
   automationPreset: null,
   growthPreset: null,
   productsPreset: null,
+  staffPreset: null,
   toasts: [],
   simOpen: false,
   view: 'store',
   overlay: null,
+  eventsSeen: null,
 };
 const listeners = new Set<() => void>();
 let toastSeq = 0;
@@ -124,6 +137,17 @@ export const ui = {
   },
   openProducts(preset: Omit<ProductsPreset, 'token'>) {
     set({ screen: 'products', overlay: null, productsPreset: { ...preset, token: token() } });
+  },
+  openStaff(preset: Omit<StaffPreset, 'token'>) {
+    if (preset.storeId) state = { ...state, storeId: preset.storeId };
+    set({ screen: 'staff', overlay: null, staffPreset: { ...preset, token: token() } });
+  },
+  markEventsSeen(id: number) {
+    if (state.eventsSeen === null || id > state.eventsSeen) set({ eventsSeen: id });
+  },
+  /** Сброс отметки просмотра (запуск или новая игра с новыми номерами событий). */
+  setEventsSeen(id: number) {
+    if (state.eventsSeen !== id) set({ eventsSeen: id });
   },
   setSimOpen(simOpen: boolean) {
     set({ simOpen, overlay: null });

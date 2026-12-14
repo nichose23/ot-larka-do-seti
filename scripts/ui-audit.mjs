@@ -1,8 +1,9 @@
 // Визуальный аудит игровой оболочки: обходит мир и все разделы на семи размерах экрана
 // (светлая тема везде, тёмная — на 1440×900 и 390×844) и проверяет:
 //  - у страницы нет прокрутки (игра занимает ровно экран);
-//  - плашки HUD, dock, панель раздела, трекер цели и лента событий не выходят за экран и не перекрывают друг друга;
-//  - содержимое панели не шире самой панели, подписи dock не обрезаны;
+//  - плашки HUD, dock, окно раздела, трекер цели и лента событий не выходят за экран и не перекрывают друг друга;
+//  - окно раздела на десктопе лежит между HUD и dock, мир при этом не сжимается и не сдвигается, Esc закрывает окно;
+//  - содержимое окна не шире самого окна, подписи dock не обрезаны;
 //  - текст в интерфейсе проходит порог контраста WCAG AA (4,5 : 1, крупный — 3 : 1);
 //  - в консоли нет ошибок.
 // Заодно снимает скриншоты ключевых состояний в папку screenshots/.
@@ -66,10 +67,14 @@ function inspect() {
   };
   document.querySelectorAll('.hud .plate').forEach((el, i) => add(`hud:${el.classList[1] ?? i}`, el));
   add('dock', document.querySelector('.dock'));
-  add('drawer', document.querySelector('.drawer'));
+  add('window', document.querySelector('.game-window'));
   add('goal', document.querySelector('.goal-tracker'));
   add('goal-pill', document.querySelector('.goal-pill'));
-  add('ticker', document.querySelector('.ticker'));
+  add('events', document.querySelector('.events-pop'));
+  // Мир всегда на весь экран: окна и лента не сжимают и не сдвигают его
+  const world = document.querySelector('.world')?.getBoundingClientRect();
+  if (world && (Math.abs(world.left) > 1 || Math.abs(world.top) > 1 || Math.abs(world.width - W) > 1 || Math.abs(world.height - H) > 1))
+    issues.push(`мир сжат или сдвинут: ${Math.round(world.left)},${Math.round(world.top)} ${Math.round(world.width)}×${Math.round(world.height)}`);
   for (const b of boxes) {
     const { r } = b;
     if (r.left < -1 || r.top < -1 || r.right > W + 1 || r.bottom > H + 1)
@@ -80,13 +85,18 @@ function inspect() {
     for (let j = i + 1; j < boxes.length; j++) {
       const a = boxes[i];
       const b = boxes[j];
-      // панель-шторка на телефоне по задумке перекрывает цель и ленту
-      if ((a.name === 'drawer' || b.name === 'drawer') && /goal|ticker/.test(a.name + b.name)) continue;
+      const pair = a.name + ' ' + b.name;
+      // окно раздела лежит поверх притемнённой цели; на телефоне оно на весь экран и по задумке закрывает HUD и dock
+      if (/window/.test(pair) && (/goal/.test(pair) || W <= 899)) continue;
+      // выпадающая лента событий временно лежит поверх цели
+      if (/events/.test(pair) && /goal/.test(pair)) continue;
       if (overlap(a.r, b.r)) issues.push(`перекрытие: ${a.name} × ${b.name}`);
     }
 
-  const body = document.querySelector('.drawer-body');
-  if (vis(body) && body.scrollWidth > body.clientWidth + 1) issues.push(`содержимое панели шире панели на ${body.scrollWidth - body.clientWidth}px`);
+  const body = document.querySelector('.win-body');
+  if (vis(body) && body.scrollWidth > body.clientWidth + 1) issues.push(`содержимое окна шире окна на ${body.scrollWidth - body.clientWidth}px`);
+  const list = document.querySelector('.events-list');
+  if (vis(list) && list.getBoundingClientRect().bottom > H - 4) issues.push('лента событий уходит за нижний край экрана');
   document.querySelectorAll('.dock .dock-label').forEach((el) => {
     if (vis(el) && el.scrollWidth > el.clientWidth + 1) issues.push(`подпись dock обрезана: «${el.textContent}»`);
   });
@@ -215,14 +225,37 @@ for (const vp of VIEWPORTS) {
     await page.keyboard.press('Escape');
     await sleep(200);
 
+    // 3а. Лента событий: закрыта по умолчанию, открывается кнопкой «События», Esc закрывает
+    if (await page.$('.events-pop')) out(`⚠️  ${tag}: лента событий открыта без запроса`);
+    await page.evaluate(() => document.querySelector('[data-tut="events"]')?.click());
+    await sleep(300);
+    await check('события', vp.width === 1440 || vp.width === 390 ? 'events' : null);
+    await page.keyboard.press('Escape');
+    await sleep(200);
+    if (await page.$('.events-pop')) {
+      withIssues++;
+      out(`⚠️  ${tag}: Esc не закрыл ленту событий`);
+    }
+
+    // 3б. Настройки с переключателем «Скрывать итоги дня»
+    await page.evaluate(() => document.querySelector('.hud-icons [aria-label="Настройки"]')?.click());
+    await sleep(250);
+    await check('настройки', theme === 'light' && (vp.width === 1440 || vp.width === 390) ? 'settings' : null);
+    await page.keyboard.press('Escape');
+    await sleep(200);
+
     // 4. Все разделы
     for (const [id, label] of SECTIONS) {
       await openSection(page, id);
-      const shot = (id === 'trade' && theme === 'light') || (id === 'finance' && (theme === 'dark' || vp.width === 1920)) ? `panel-${id}` : null;
+      const shot = (id === 'trade' && theme === 'light') || (id === 'staff' && theme === 'light') || (id === 'finance' && (theme === 'dark' || vp.width === 1920)) ? `panel-${id}` : null;
       await check(label, shot);
     }
     await page.keyboard.press('Escape');
     await sleep(250);
+    if (await page.$('.game-window')) {
+      withIssues++;
+      out(`⚠️  ${tag}: Esc не закрыл окно раздела`);
+    }
 
     // 5. Лист «Ещё» и меню магазинов
     if (vp.width <= 899) {

@@ -1,4 +1,4 @@
-// Настройки интерфейса: тема и свёрнутая боковая панель.
+// Настройки интерфейса: тема, свёрнутая боковая панель и показ чека закрытия дня.
 // Хранятся в localStorage отдельно от сохранения игры (IndexedDB), поэтому
 // формат сохранения и движок не меняются.
 import { useSyncExternalStore } from 'react';
@@ -9,6 +9,8 @@ export type ResolvedTheme = 'light' | 'dark';
 interface Prefs {
   theme: ThemePref;
   collapsed: boolean;
+  /** «Скрывать итоги дня»: не показывать всплывающий чек после завершения игрового дня (данные дня не удаляются) */
+  hideDayReceipt: boolean;
 }
 
 const KEY = 'ot-larka-do-seti:ui';
@@ -21,12 +23,13 @@ function read(): Prefs {
       return {
         theme: p.theme === 'light' || p.theme === 'dark' ? p.theme : 'system',
         collapsed: p.collapsed === true,
+        hideDayReceipt: p.hideDayReceipt === true,
       };
     }
   } catch {
     /* localStorage недоступен — используем значения по умолчанию */
   }
-  return { theme: 'system', collapsed: false };
+  return { theme: 'system', collapsed: false, hideDayReceipt: false };
 }
 
 let prefs: Prefs = read();
@@ -74,6 +77,7 @@ export const uiPrefs = {
   setTheme: (theme: ThemePref) => set({ theme }),
   cycleTheme: () => set({ theme: prefs.theme === 'system' ? 'light' : prefs.theme === 'light' ? 'dark' : 'system' }),
   toggleCollapsed: () => set({ collapsed: !prefs.collapsed }),
+  setHideDayReceipt: (hideDayReceipt: boolean) => set({ hideDayReceipt }),
 };
 
 export function usePrefs(): Prefs {
